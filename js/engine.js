@@ -1,11 +1,12 @@
 'use strict';
 // ===================== Road to Swaraj - ENGINE =====================
 const E = (() => {
-const VW = 320, VH = 180, UW = 1280, UH = 720;
+const BW = 320, VH = 180, UW = 1280, UH = 720, MAXW = 400; let VW = BW; // long phones see more of the world (up to 400 px wide), never stretched
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH;
 const bctx = buf.getContext('2d'); bctx.imageSmoothingEnabled = false;
-const S = { W: 0, H: 0, dpr: 1, z: 1, ox: 0, oy: 0, u: 1 };
+const S = { W: 0, H: 0, dpr: 1, z: 1, ox: 0, oy: 0, u: 1, M: 0, uox: 0, UX0: 0, UX1: UW, safeL: 0, safeR: 0 };
+const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)'; document.body.appendChild(safeProbe);
 const FONT = '"Baloo 2", "Segoe UI", system-ui, sans-serif';
 let screen = null, nextScreen = null, time = 0, timeScale = 1;
 const isTouch = () => E.touchMode;
@@ -14,10 +15,14 @@ function resize() {
   S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   S.W = Math.round(innerWidth * S.dpr); S.H = Math.round(innerHeight * S.dpr);
   cv.width = S.W; cv.height = S.H; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
-  const s = Math.min(S.W / VW, S.H / VH); let z = Math.floor(s); if (z < 1 || z / s < 0.86) z = s;
-  S.z = z; S.ox = Math.floor((S.W - VW * z) / 2); S.oy = Math.floor((S.H - VH * z) / 2); S.u = VW * z / UW;
+  VW = Math.max(BW, Math.min(MAXW, 2 * Math.round(VH * S.W / S.H / 2))); if (buf.width !== VW) { buf.width = VW; bctx.imageSmoothingEnabled = false; }
+  const s = Math.min(S.W / VW, S.H / VH); let z = Math.floor(s); if (z < 1 || z / s < 0.97) z = s; // whole-number scale only if it nearly fills the screen; otherwise fill it
+  S.z = z; S.ox = Math.floor((S.W - VW * z) / 2); S.oy = Math.floor((S.H - VH * z) / 2); S.u = BW * z / UW;
+  S.M = (VW - BW) / 2; S.uox = S.ox + S.M * z; // UI 1280x720 stays centred; S.M = extra world px on each side
+  const cs = getComputedStyle(safeProbe); S.safeL = (parseFloat(cs.paddingLeft) || 0) * S.dpr; S.safeR = (parseFloat(cs.paddingRight) || 0) * S.dpr;
+  S.UX0 = Math.max((S.ox - S.uox) / S.u, (S.safeL - S.uox) / S.u); S.UX1 = Math.min((S.ox + VW * z - S.uox) / S.u, (S.W - S.safeR - S.uox) / S.u);
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { resize(); if (lastPad !== undefined) setPad(lastPad); }); resize();
 
 // ---------------- input ----------------
 const keys = {}, pressed = {};
@@ -32,13 +37,13 @@ addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) keys[a] = fals
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const ptrs = new Map(); // pointerId -> {x,y}
 let uiButtons = [], padButtons = [];
-function toUI(px, py) { return [(px - S.ox) / S.u, (py - S.oy) / S.u]; }
+function toUI(px, py) { return [(px - S.uox) / S.u, (py - S.oy) / S.u]; }
 cv.addEventListener('pointerdown', e => {
   unlockAudio(); if (e.pointerType === 'touch') E.touchMode = true; else if (e.pointerType === 'mouse') E.touchMode = false;
   const px = e.clientX * S.dpr, py = e.clientY * S.dpr; ptrs.set(e.pointerId, { x: px, y: py });
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   // pad buttons first (screen space)
-  for (const b of padButtons) if (hitCircle(b, px, py)) { if (b.tap) pressed[b.id] = true; return; }
+  { const b = padAt(px, py); if (b) { if (b.tap) pressed[b.id] = true; return; } }
   const [ux, uy] = toUI(px, py);
   for (let i = uiButtons.length - 1; i >= 0; i--) { const b = uiButtons[i]; if (ux >= b.x && ux <= b.x + b.w && uy >= b.y && uy <= b.y + b.h) { if (!b.disabled) { E.sfx('click', 0.5); b.cb(); } return; } }
   pressed.ok = true; pressed.any = true; pressed.tap = true;
@@ -48,7 +53,7 @@ const up = e => { ptrs.delete(e.pointerId); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 function hitCircle(b, x, y) { return Math.hypot(x - b.cx, y - b.cy) <= b.r * 1.15; }
-function padHeld(id) { const b = padButtons.find(p => p.id === id); if (!b) return false; for (const p of ptrs.values()) if (hitCircle(b, p.x, p.y)) return true; return false; }
+function padHeld(id) { for (const p of ptrs.values()) { const b = padAt(p.x, p.y); if (b && b.id === id) return true; } return false; }
 function held(a) { return !!keys[a] || padHeld(a); }
 function hit(a) { return !!pressed[a]; }
 
@@ -158,7 +163,7 @@ function drawBubbles(c, camX, camY) {
     const w = Math.max(...full.map(l => c.measureText(l).width)) + 44, h = full.length * lh + 26;
     let ax = (pos.x - camX) * 4, ay = (pos.y - camY) * 4 - 20;
     let x = Math.round(ax - w / 2), y = Math.round(ay - h - 22);
-    x = Math.max(16, Math.min(UW - w - 16, x)); y = Math.max(70, y);
+    x = Math.max(S.UX0 + 16, Math.min(S.UX1 - w - 16, x)); y = Math.max(70, y);
     pixBox(c, x, y, w, h, '#ffffff', '#2e2018', 5);
     // tail
     const tx = Math.max(x + 24, Math.min(x + w - 24, ax)); c.fillStyle = '#2e2018';
@@ -190,7 +195,7 @@ function drawFx(c) {
   if (fx.banner) { const b = fx.banner, t = b.t; const s = t < 0.5 ? 1 - Math.pow(1 - t / 0.5, 3) : t > 3.4 ? Math.max(0, 1 - (t - 3.4) / 0.5) : 1;
     c.font = `700 40px ${FONT}`; const w = c.measureText(b.text).width + 80; const x = -w + s * (w + 40), y = fx.bars > 0.5 ? 90 : 110;
     pixBox(c, x, y, w, 70, '#f6efdc', '#2e2018', 5); c.fillStyle = '#2e2018'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(b.text, x + 40, y + 37); }
-  if (fx.flash > 0) { c.fillStyle = `rgba(255,246,214,${fx.flash * 0.7})`; c.fillRect(0, 0, UW, UH); }
+  if (fx.flash > 0) { c.fillStyle = `rgba(255,246,214,${fx.flash * 0.7})`; c.fillRect(-2000, 0, UW + 4000, UH); }
 }
 
 // ---------------- text / buttons ----------------
@@ -221,7 +226,7 @@ document.addEventListener('fullscreenchange', onFsChange); document.addEventList
 function iconFs(c, x, y, s, on) { c.strokeStyle = '#fff'; c.lineWidth = s * 0.11; c.lineCap = 'square'; const a = s * 0.38, b = s * 0.16;
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); if (!on) { c.moveTo(x + sx * a, y + sy * (a - b)); c.lineTo(x + sx * a, y + sy * a); c.lineTo(x + sx * (a - b), y + sy * a); } else { c.moveTo(x + sx * (a - b), y + sy * b * 0.3 + sy * (a - b) * 0.3); c.lineTo(x + sx * (a - b) * 0.45, y + sy * (a - b) * 0.45); c.moveTo(x + sx * b * 0.4, y + sy * (a - b) * 0.45); c.lineTo(x + sx * (a - b) * 0.45, y + sy * (a - b) * 0.45); c.lineTo(x + sx * (a - b) * 0.45, y + sy * b * 0.4); } c.stroke(); } }
 function cornerButtons(c, opts) { // fullscreen + mute (+ pause) top-right
-  const s = 64; let x = UW - s - 20;
+  const s = 64; let x = S.UX1 - s - 20;
   if (fsAvailable()) { button(c, 'fs', x, 18, s, s, '', toggleFs, { fill: '#3a3f44', icon: (cc, cx, cy) => iconFs(cc, cx, cy, 44, isFs()) }); x -= s + 12; }
   button(c, 'mute', x, 18, s, s, '', () => setMute(!muted), { fill: '#3a3f44', icon: (cc, cx, cy) => iconSound(cc, cx, cy, 40, muted) });
   if (opts && opts.pause) { x -= s + 12; button(c, 'pause', x, 18, s, s, '', opts.pause, { fill: '#3a3f44', icon: (cc, cx, cy) => iconPause(cc, cx, cy, 36) }); }
@@ -229,21 +234,24 @@ function cornerButtons(c, opts) { // fullscreen + mute (+ pause) top-right
 
 // ---------------- touch pad ----------------
 const UIIMG = {}; for (const n of ['circle', 'left', 'right', 'jump', 'shield', 'talk']) { const im = new Image(); im.src = 'assets/ui/' + n + '.png'; UIIMG[n] = im; }
+let lastPad;
 function setPad(spec) { // spec: {firm:bool, call:bool, callLit:bool}
-  padButtons = []; if (!spec || !E.touchMode) return;
-  const m = Math.min(S.W, S.H); const r = m * 0.095, gap = r * 0.5;
-  const by = S.H - r - gap * 1.2;
-  padButtons.push({ id: 'left', cx: gap + r, cy: by, r, img: 'left' });
-  padButtons.push({ id: 'right', cx: gap + r * 3.3, cy: by, r, img: 'right' });
-  const jr = r * 1.3; padButtons.push({ id: 'jump', cx: S.W - gap - jr, cy: S.H - jr - gap, r: jr, img: 'jump', icon: true });
-  if (spec.firm) padButtons.push({ id: 'firm', cx: S.W - gap - jr * 2 - r * 1.4, cy: S.H - r - gap * 1.1, r, img: 'shield', icon: true, tap: true, lit: spec.firmLit });
-  if (spec.call) padButtons.push({ id: 'call', cx: S.W - gap - jr * 0.9, cy: S.H - jr * 2 - gap * 2 - r * 0.6, r, img: 'talk', icon: true, tap: true, lit: spec.callLit, dim: !spec.callLit });
+  lastPad = spec; padButtons = []; if (!spec || !E.touchMode) return;
+  const H = Math.min(S.W, S.H), L = S.safeL, Rr = S.W - S.safeR, by = S.H - H * 0.2; // thumbs rest a little in from the sides and up from the bottom
+  const r = H * 0.068, jr = H * 0.088;
+  padButtons.push({ id: 'left', cx: L + H * 0.17, cy: by, r, img: 'left' });
+  padButtons.push({ id: 'right', cx: L + H * 0.39, cy: by, r, img: 'right' });
+  padButtons.push({ id: 'jump', cx: Rr - H * 0.2, cy: S.H - H * 0.21, r: jr, img: 'jump', icon: true });
+  if (spec.firm) padButtons.push({ id: 'firm', cx: Rr - H * 0.44, cy: S.H - H * 0.15, r, img: 'shield', icon: true, tap: true, lit: spec.firmLit });
+  if (spec.call) padButtons.push({ id: 'call', cx: Rr - H * 0.33, cy: S.H - H * 0.44, r, img: 'talk', icon: true, tap: true, lit: spec.callLit, dim: !spec.callLit });
 }
+// each button answers to touches well beyond what is drawn: the nearest button within ~2x its size wins
+function padAt(x, y) { let best = null, bd = 1e9; for (const b of padButtons) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d < 2.1 && d < bd) { bd = d; best = b; } } return best; }
 function drawPad(c) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of padButtons) {
-    const down = (!b.tap && padHeld(b.id)); c.globalAlpha = b.dim ? 0.25 : (down ? 0.85 : 0.5);
-    if (b.lit) { c.globalAlpha = 0.9; c.fillStyle = `rgba(242,193,78,${0.35 + 0.2 * Math.sin(time * 6)})`; c.beginPath(); c.arc(b.cx, b.cy, b.r * 1.05, 0, Math.PI * 2); c.fill(); }
+    const down = (!b.tap && padHeld(b.id)); c.globalAlpha = b.dim ? 0.2 : (down ? 0.75 : 0.4);
+    if (b.lit) { c.globalAlpha = 0.85; c.fillStyle = `rgba(242,193,78,${0.35 + 0.2 * Math.sin(time * 6)})`; c.beginPath(); c.arc(b.cx, b.cy, b.r * 1.05, 0, Math.PI * 2); c.fill(); }
     const img = UIIMG[b.icon ? 'circle' : b.img]; if (img.complete) c.drawImage(img, b.cx - b.r, b.cy - b.r, b.r * 2, b.r * 2);
     if (b.icon) { const im = UIIMG[b.img]; if (im.complete) c.drawImage(im, b.cx - b.r * 0.55, b.cy - b.r * 0.55, b.r * 1.1, b.r * 1.1); }
   }
@@ -266,17 +274,19 @@ function tick(dt) {
   else if (screen && E.paused && screen.pausedUpdate) screen.pausedUpdate(dt);
   // draw world
   bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.imageSmoothingEnabled = false; bctx.fillStyle = '#16181a'; bctx.fillRect(0, 0, VW, VH);
+  if (screen && !screen.wide) bctx.setTransform(1, 0, 0, 1, S.M, 0); // older screens draw their 320 px in the middle
   if (screen && screen.draw) screen.draw(bctx);
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#121416'; ctx.fillRect(0, 0, S.W, S.H);
   ctx.drawImage(buf, 0, 0, VW, VH, S.ox, S.oy, VW * S.z, VH * S.z);
   // ui
   uiButtons = [];
-  ctx.setTransform(S.u, 0, 0, S.u, S.ox, S.oy); ctx.imageSmoothingEnabled = true;
+  ctx.setTransform(S.u, 0, 0, S.u, S.uox, S.oy); ctx.imageSmoothingEnabled = true;
   if (screen && screen.ui) screen.ui(ctx);
   drawBubbles(ctx, screen && screen.camX || 0, screen && screen.camY || 0);
   drawFx(ctx);
   if (screen && screen.ui2) screen.ui2(ctx);
-  if (fx.fade > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(0,0,0,${fx.fade})`; ctx.fillRect(0, 0, S.W, S.H); ctx.setTransform(S.u, 0, 0, S.u, S.ox, S.oy); }
+  if (fx.fade > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(0,0,0,${fx.fade})`; ctx.fillRect(0, 0, S.W, S.H); ctx.setTransform(S.u, 0, 0, S.u, S.uox, S.oy); }
   if (screen && screen.overlay) screen.overlay(ctx);
   if (screen && screen.pad) drawPad(ctx);
   for (const k in pressed) pressed[k] = false;
@@ -284,7 +294,7 @@ function tick(dt) {
 function go(s) { nextScreen = s; }
 function start(first) { screen = null; go(first); requestAnimationFrame(frame); }
 
-const E = { VW, VH, UW, UH, S, FONT, buf, bctx, ctx, held, hit, pressed, keys, run, killScripts, say, bars, fadeTo, banner, fx, text, button, pixBox, cornerButtons, fsAvailable, isFs, toggleFs, iconPlay, iconPause, iconSound,
+const E = { get VW() { return VW; }, BW, VH, UW, UH, S, FONT, buf, bctx, ctx, held, hit, pressed, keys, run, killScripts, say, bars, fadeTo, banner, fx, text, button, pixBox, cornerButtons, fsAvailable, isFs, toggleFs, iconPlay, iconPause, iconSound,
   music, holdMusic, sfx, snd, setMute, get muted() { return muted; }, save, writeSave, go, start, setPad, get time() { return time; }, set timeScale(v) { timeScale = v; }, get timeScale() { return timeScale; },
   bub, tick, ff: false, touchMode: false, paused: false, hover: null, fixedDt: 0, get screen() { return screen; } };
 return E;

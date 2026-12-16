@@ -138,7 +138,7 @@ class LadderCollector {
   }
   drawLadder(b, cx) {
     if (!this.ladder) return; const top = this.h.top - 4, x0 = Math.round(this.lx - cx);
-    if (x0 < -20 || x0 > 340) return;
+    if (x0 < -20 || x0 > E.VW + 20) return;
     for (let y = top; y <= GY; y++) { const k = (y - top) / (GY - top); const xx = Math.round(x0 - 3 + k * 5); b.fillStyle = '#5e3b1c'; b.fillRect(xx, y, 1, 1); b.fillRect(xx + 7, y, 1, 1); b.fillStyle = '#8a5a30'; if ((y - top) % 6 === 3) b.fillRect(xx + 1, y, 6, 1); }
   }
   draw(b, cx) {
@@ -168,13 +168,13 @@ class Steam {
 
 // ---------------- the stage ----------------
 class Stage {
-  constructor(def, idx) { this.def = def; this.idx = idx; }
+  constructor(def, idx) { this.def = def; this.idx = idx; this.wide = true; }
   enter() {
     const d = this.def;
     if (!STAR) { STAR = ART.starSprite(); SACK = ART.sackSprite(); LATHI = ART.lathiSprite(); BUSHC = coverBush(); HAYC = coverHay(); }
     if (!STAGE_ART[d.id]) STAGE_ART[d.id] = d.build();
     this.art = STAGE_ART[d.id]; this.W = d.W; this.solids = d.solids();
-    this.camX = 0; this.camY = 0; this.actors = []; this.parts = []; this.pops = []; this.meter = 0; this.meterShow = 0; this.called = 0; this.sacks = 0;
+    this.camX = E.S.M; this.camY = 0; this.actors = []; this.parts = []; this.pops = []; this.meter = 0; this.meterShow = 0; this.called = 0; this.sacks = 0;
     this.hint = null; this.placeT = 0; this.result = null; this.controls = false; this.glow = null; this.flyLathi = null; this.prevJump = false; this.runT = 0;
     this.p = { x: d.startX || -14, y: GY, py: GY, vx: 0, vy: 0, on: true, ground: null, face: 1, coy: 0, buf: 0, hold: 0, t: 0, state: 'lock', frame: 'stand', hurt: 0, blink: 0, safe: { x: 40, y: GY }, auto: null, alpha: 1 };
     this.ents = d.entities(this);
@@ -263,8 +263,10 @@ class Stage {
     for (const e of this.ents) e.update(this, dt);
     for (const a of this.actors) a.update(dt);
     // camera
-    const tx = Math.max(0, Math.min(this.W - 320, p.x - 112 + (p.face > 0 ? 0 : -40)));
-    if (this.camLock == null) this.camX += (tx - this.camX) * Math.min(1, dt * 5); else this.camX += (this.camLock - this.camX) * Math.min(1, dt * 3);
+    // camX = left edge of the middle 320 px; on long phones E.S.M extra px show on each side
+    const M = E.S.M, clampC = v => Math.max(M, Math.min(this.W - 320 - M, v));
+    const tx = clampC(p.x - 112 + (p.face > 0 ? 0 : -40));
+    if (this.camLock == null) this.camX += (tx - this.camX) * Math.min(1, dt * 5); else this.camX += (clampC(this.camLock) - this.camX) * Math.min(1, dt * 3);
     // particles
     for (const q of this.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; } this.parts = this.parts.filter(q => q.t < q.life);
     for (const q of this.pops) q.t += dt; this.pops = this.pops.filter(q => q.t < 1.4);
@@ -317,8 +319,8 @@ class Stage {
   pausedUpdate() { if (E.pressed.pause) this.resume(); }
   // ---- drawing
   draw(b) {
-    const cx = Math.round(this.camX), A = this.art;
-    for (const L of A.layers) { const off = ((Math.floor(cx * L.f) % L.c.width) + L.c.width) % L.c.width; for (let x = -off; x < 320; x += L.c.width) b.drawImage(L.c, x, L.y || 0); }
+    const cx = Math.round(this.camX - E.S.M), A = this.art; // cx = world x at the left screen edge
+    for (const L of A.layers) { const off = ((Math.floor(cx * L.f) % L.c.width) + L.c.width) % L.c.width; for (let x = -off; x < E.VW; x += L.c.width) b.drawImage(L.c, x, L.y || 0); }
     b.drawImage(A.decor, -cx, 0);
     for (const s of this.solids) if (s.belt) drawBelt(b, s, cx);
     if (this.def.drawMid) this.def.drawMid(this, b, cx);
@@ -338,11 +340,13 @@ class Stage {
     const d = this.def;
     if (!this.controls && !this.inCut && E.fx.bars < 0.02) {
       // crowd meter
+      c.save(); c.translate(E.S.UX0, 0);
       E.pixBox(c, 18, 16, 360, 70, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6);
       drawCrowdIcon(c, 54, 52);
       c.fillStyle = '#1b1512'; c.fillRect(96, 38, 262, 28); c.fillStyle = '#e08a2c'; c.fillRect(100, 42, 254 * this.meterShow / 100, 20); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(100, 42, 254 * this.meterShow / 100, 6);
       E.text(c, 'Crowd', 102, 27, 20, '#f3e6c8', 'left', 700);
       if (d.sackTotal) { E.pixBox(c, 18, 94, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); c.imageSmoothingEnabled = false; c.drawImage(SACK, 32, 100, 42, 39); c.imageSmoothingEnabled = true; E.text(c, `Sacks saved  ${this.sacks} / ${d.sackTotal}`, 84, 123, 26, '#f3e6c8', 'left', 700); }
+      c.restore();
       if (this.placeT > 0) { c.globalAlpha = Math.min(1, this.placeT); c.font = `700 30px ${E.FONT}`; const w = c.measureText(d.place).width + 60; E.pixBox(c, 640 - w / 2, 18, w, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); E.text(c, d.place, 640, 48, 30, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
     }
     // floating pops
@@ -356,7 +360,7 @@ class Stage {
     // mute + full screen are always on top (also over the black movie bars); pause only while playing
     const canPause = !this.controls && !this.inCut && E.fx.bars < 0.02 && !this.result;
     E.cornerButtons(c, canPause ? { pause: () => { if (!E.paused) this.pause(); } } : null);
-    if (this.inCut && this.seen && !E.ff && !this.result) E.button(c, 'skip', 1280 - 190, 96, 170, 60, 'Skip ▶▶', () => this.skipCut(), { fill: '#3a3f44', size: 26 });
+    if (this.inCut && this.seen && !E.ff && !this.result) E.button(c, 'skip', E.S.UX1 - 190, 96, 170, 60, 'Skip ▶▶', () => this.skipCut(), { fill: '#3a3f44', size: 26 });
   }
   fsLost() { if (!this.result && !E.paused && !this.inCut && this.p && this.p.state !== 'lock') this.pause(); }
   overlay(c) {
@@ -388,7 +392,7 @@ function drawGlow(b, x, y, t, rgb, soft) {
 }
 function drawBelt(b, s, cx) {
   const x = Math.round(s.x - cx), y = s.y, w = s.w;
-  if (x > 330 || x + w < -10) return;
+  if (x > E.VW + 10 || x + w < -10) return;
   b.fillStyle = '#2a2624'; for (const hx of [x + 10, x + w - 12]) b.fillRect(hx, 0, 2, y);
   b.fillStyle = '#1b1918'; b.fillRect(x, y, w, 6); b.fillStyle = '#3d3936'; b.fillRect(x + 2, y + 1, w - 4, 4);
   const off = ((E.time * s.belt) % 8 + 8) % 8; b.fillStyle = '#7a726a'; for (let i = -8; i < w; i += 8) { const xx = x + 2 + i + off; if (xx >= x + 3 && xx < x + w - 4) b.fillRect(Math.round(xx), y + 1, 2, 1); }

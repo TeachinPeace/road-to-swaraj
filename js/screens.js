@@ -53,14 +53,14 @@ const Shop = {
   update(dt) { this.t += dt; if (E.pressed.pause) E.go(Title); },
   previewWear() { const w = Object.assign({}, E.save.wear || {}); const it = this.tryOn; if (it && !SHOP.wearing(it)) { for (const s of it.slots) { const o = SHOP.ITEMS.find(i => i.id === w[s]); if (o) o.slots.forEach(ss => delete w[ss]); } it.slots.forEach(s => w[s] = it.id); } return w; },
   draw(b) {
-    b.drawImage(ASHRAM, 0, 0); b.fillStyle = 'rgba(20,16,14,0.6)'; b.fillRect(0, 0, 320, 180);
+    b.drawImage(ASHRAM, -(ASHRAM.width - 320) / 2, 0); b.fillStyle = 'rgba(20,16,14,0.6)'; b.fillRect(-60, 0, 440, 180);
     b.fillStyle = 'rgba(246,239,220,0.12)'; b.fillRect(22, 38, 116, 132);
     const img = ART.gandhiDressed(Math.floor(this.t / 2.5) % 2 ? ART.G.RUN[Math.floor(this.t * 12) % 8] : 'stand', this.previewWear());
     b.drawImage(img, 32, 40, 96, 120);
   },
   ui(c) {
     E.text(c, 'Shop', 640, 62, 58, '#fff4dc', 'center', 800);
-    E.button(c, 'back', 24, 18, 140, 64, '◀ Back', () => E.go(Title), { fill: '#3a3f44', size: 28 });
+    E.button(c, 'back', E.S.UX0 + 24, 18, 140, 64, '◀ Back', () => E.go(Title), { fill: '#3a3f44', size: 28 });
     E.cornerButtons(c);
     E.pixBox(c, 120, 660, 320, 48, 'rgba(36,28,22,0.85)', 'rgba(0,0,0,0)', 5);
     E.text(c, `★ ${SHOP.supporters()} supporters`, 280, 685, 28, '#f2c14e', 'center', 800);
@@ -84,7 +84,7 @@ const Splash = {
   update(dt) { this.t += dt; if (this.t > 2.2 || (this.t > 0.4 && (E.pressed.any || E.pressed.tap))) E.go(Title); },
   ui(c) {
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#ffffff'; c.fillRect(0, 0, E.S.W, E.S.H);
-    const S = E.S; c.setTransform(S.u, 0, 0, S.u, S.ox, S.oy);
+    const S = E.S; c.setTransform(S.u, 0, 0, S.u, S.uox, S.oy);
     const a = Math.min(1, this.t / 0.4) * Math.min(1, Math.max(0, (2.2 - this.t) / 0.4)); c.globalAlpha = a;
     const cx = 640, cy = 320, r = 110;
     c.fillStyle = '#1e3a5f'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
@@ -100,10 +100,10 @@ const Splash = {
 let ASHRAM = null;
 const Title = {
   enter() { if (!ASHRAM) ASHRAM = ART.ashramScene(); this.t = 0; E.music('menu'); E.fadeTo(0, 3); E.setPad(null); this.gx = this.walkIn ? -20 : 246; this.walkIn = false; this.birds = [[-20, 40, 0], [-60, 52, 1.3], [-90, 34, 2.1]]; },
-  update(dt) { this.t += dt; if (this.gx < 246) this.gx = Math.min(246, this.gx + dt * 42); for (const b of this.birds) { b[0] += dt * 9; if (b[0] > 340) b[0] = -30; } if (E.pressed.ok && !E.pressed.tap) this.play(); },
+  update(dt) { this.t += dt; if (this.gx < 246) this.gx = Math.min(246, this.gx + dt * 42); for (const b of this.birds) { b[0] += dt * 9; if (b[0] > 380) b[0] = -70; } if (E.pressed.ok && !E.pressed.tap) this.play(); },
   play() { const s = E.save; if (!s.prologue) E.go(Prologue); else if (s.done < 3) E.go(makeStage(s.done)); else E.go(Levels); },
   draw(b) {
-    b.drawImage(ASHRAM, 0, 0);
+    b.drawImage(ASHRAM, -(ASHRAM.width - 320) / 2, 0);
     // birds
     b.fillStyle = '#3a3040'; for (const [x, y, p] of this.birds) { const w = Math.sin(this.t * 6 + p) > 0 ? 1 : 0; b.fillRect(Math.round(x), Math.round(y), 1, 1); b.fillRect(Math.round(x) - 1, Math.round(y) - w, 1, 1); b.fillRect(Math.round(x) + 1, Math.round(y) - w, 1, 1); b.fillRect(Math.round(x) - 2, Math.round(y) - w, 1, 1); b.fillRect(Math.round(x) + 2, Math.round(y) - w, 1, 1); }
     // river sparkle
@@ -121,7 +121,7 @@ const Title = {
     const first = !E.save.prologue && E.save.done === 0;
     E.button(c, 'play', 640 - 170, 560, 340, 92, first ? 'Play' : 'Continue', () => this.play(), { size: 48 });
     E.button(c, 'levels', 640 + 190, 576, 160, 62, 'Levels', () => E.go(Levels), { fill: '#3a3f44', size: 30 });
-    if (E.save.prologue) E.button(c, 'shop', 24, 18, 200, 64, `Shop  ★ ${SHOP.supporters()}`, () => E.go(Shop), { fill: '#3a3f44', size: 28 });
+    if (E.save.prologue) E.button(c, 'shop', E.S.UX0 + 24, 18, 200, 64, `Shop  ★ ${SHOP.supporters()}`, () => E.go(Shop), { fill: '#3a3f44', size: 28 });
     if (E.save.prologue) E.button(c, 'prologue', 640 - 190 - 160, 576, 160, 62, 'Prologue', () => E.go(Prologue), { fill: '#3a3f44', size: 30 });
     E.cornerButtons(c);
     E.pixBox(c, 640 - 120, 674, 240, 38, 'rgba(46,32,24,0.65)', 'rgba(0,0,0,0)', 4);
@@ -134,11 +134,11 @@ const STAGE_NAMES = ['Champaran', 'Kheda', 'Ahmedabad'];
 const Levels = {
   enter() { if (!ASHRAM) ASHRAM = ART.ashramScene(); E.music('menu'); E.fadeTo(0, 3); E.setPad(null); },
   update() { if (E.pressed.pause) E.go(Title); },
-  draw(b) { b.drawImage(ASHRAM, 0, 0); b.fillStyle = 'rgba(20,16,14,0.62)'; b.fillRect(0, 0, 320, 180); },
+  draw(b) { b.drawImage(ASHRAM, -(ASHRAM.width - 320) / 2, 0); b.fillStyle = 'rgba(20,16,14,0.62)'; b.fillRect(-60, 0, 440, 180); },
   ui(c) {
     const s = E.save;
     E.text(c, 'Levels', 640, 70, 60, '#fff4dc', 'center', 800);
-    E.button(c, 'back', 24, 18, 140, 64, '◀ Back', () => E.go(Title), { fill: '#3a3f44', size: 28 });
+    E.button(c, 'back', E.S.UX0 + 24, 18, 140, 64, '◀ Back', () => E.go(Title), { fill: '#3a3f44', size: 28 });
     E.cornerButtons(c);
     // prologue
     E.button(c, 'pro', 640 - 210, 118, 420, 60, s.prologue ? 'Prologue: India during WWI' : 'Prologue: India during WWI', () => E.go(Prologue), { fill: '#6b5a4a', size: 26 });
@@ -232,6 +232,7 @@ const Prologue = {
   },
   update(dt) {
     if (this.pan) { const p = this.pan; p.t += dt; const k = Math.min(1, p.t / p.dur); const e = k * k * (3 - 2 * k); this.camX = p.x0 + (p.x1 - p.x0) * e; }
+    if (this.bg) { const M = E.S.M; this.camX = Math.max(M, Math.min(this.bg.width - 320 - M, this.camX)); }
     for (const a of this.actors) a.update(dt);
     if (this.flying) this.flying.t += dt;
     this.capA = this.caption ? Math.min(1, this.capA + dt * 1.5) : Math.max(0, this.capA - dt * 3);
@@ -256,7 +257,7 @@ const Prologue = {
     if (this.title) { c.globalAlpha = this.title; E.pixBox(c, 640 - 260, 22, 520, 70, 'rgba(36,28,22,0.82)', 'rgba(0,0,0,0)', 6); E.text(c, 'India during WWI', 640, 60, 44, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
     if (this.capA > 0 && this.caption) { c.globalAlpha = this.capA; c.font = `600 32px ${E.FONT}`; const w = c.measureText(this.caption).width + 60; E.pixBox(c, 640 - w / 2, 616, w, 64, 'rgba(36,28,22,0.82)', 'rgba(0,0,0,0)', 6); E.text(c, this.caption, 640, 650, 32, '#f3e6c8', 'center', 600); c.globalAlpha = 1; }
     E.cornerButtons(c);
-    if (this.canSkip && !this.showPlay) E.button(c, 'skip', 1280 - 190, 96, 170, 60, 'Skip ▶▶', () => this.next(), { fill: '#3a3f44', size: 26 });
+    if (this.canSkip && !this.showPlay) E.button(c, 'skip', E.S.UX1 - 190, 96, 170, 60, 'Skip ▶▶', () => this.next(), { fill: '#3a3f44', size: 26 });
     if (this.showPlay) {
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 0, 1280, 720);
       E.text(c, 'Level 1 · First Satyagrahas', 640, 250, 48, '#fff4dc', 'center', 800);

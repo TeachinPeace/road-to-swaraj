@@ -30,7 +30,12 @@ canvas{display:block;position:fixed;inset:0;touch-action:none}
   try { await document.fonts.load('700 40px "Baloo 2"'); } catch (_) {}
   ART.buildGandhi();
   E.start(Splash);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    // a new version arrived: reload by itself, but only on the splash / start screen (never in the middle of a stage)
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadSW) return; const tryReload = () => { if (E.screen === Splash || E.screen === Title) location.reload(); else setTimeout(tryReload, 1000); }; tryReload(); });
+  }
 })();
 </script>
 </body>

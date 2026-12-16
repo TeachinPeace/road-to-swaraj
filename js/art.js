@@ -513,22 +513,23 @@ function well(g, x) {
 
 // ---------- start screen: Sabarmati Ashram at dawn ----------
 function ashramScene() {
-  const g = pg(VW, VH);
+  const W = 440, o = (W - VW) / 2; // wider than the screen so long phones see more of the dawn
+  const g = pg(W, VH);
   const sky = ['#3f4a6b', '#5f5f80', '#8a6f86', '#b98582', '#dd9c7c', '#efbb86', '#f6d6a2'];
-  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) { const v = Math.min(0.999, y / 128) * (sky.length - 1), i = Math.floor(v), f = v - i; P(g, x, y, sky[Math.min(sky.length - 1, i + (f > 0.7 && ((x + y) & 1) ? 1 : 0))]); }
+  for (let y = 0; y < VH; y++) for (let x = 0; x < W; x++) { const v = Math.min(0.999, y / 128) * (sky.length - 1), i = Math.floor(v), f = v - i; P(g, x, y, sky[Math.min(sky.length - 1, i + (f > 0.7 && ((x + y) & 1) ? 1 : 0))]); }
   // sun
-  for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x, y); if (d < 11) P(g, 236 + x, 112 + y, d < 9 ? '#fff0c8' : '#ffe1a6'); }
+  for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x, y); if (d < 11) P(g, 236 + o + x, 112 + y, d < 9 ? '#fff0c8' : '#ffe1a6'); }
   // far trees silhouette across river
-  for (let x = 0; x < VW; x++) { const h = 104 + Math.round(4 * Math.sin(x * 0.07) + 3 * Math.sin(x * 0.19 + 1)); for (let y = h; y < 118; y++) P(g, x, y, y < h + 2 ? '#7a6670' : '#6b5a66'); }
+  for (let x = 0; x < W; x++) { const h = 104 + Math.round(4 * Math.sin(x * 0.07) + 3 * Math.sin(x * 0.19 + 1)); for (let y = h; y < 118; y++) P(g, x, y, y < h + 2 ? '#7a6670' : '#6b5a66'); }
   // river
-  for (let y = 118; y < 132; y++) for (let x = 0; x < VW; x++) { let c = tone(['#a77f86', '#c99b8e', '#e2b496'], 0.4 + (y - 118) / 30 + Math.sin(x * 0.3 + y * 1.7) * 0.15, x, y); if (Math.abs(x - 236) < 12 - (y - 118) * 0.3 && ((x + y) % 3 === 0)) c = '#ffe1a6'; P(g, x, y, c); }
+  for (let y = 118; y < 132; y++) for (let x = 0; x < W; x++) { let c = tone(['#a77f86', '#c99b8e', '#e2b496'], 0.4 + (y - 118) / 30 + Math.sin(x * 0.3 + y * 1.7) * 0.15, x, y); if (Math.abs(x - 236 - o) < 12 - (y - 118) * 0.3 && ((x + y) % 3 === 0)) c = '#ffe1a6'; P(g, x, y, c); }
   // bank / ground
-  for (let y = 132; y < VH; y++) for (let x = 0; x < VW; x++) P(g, x, y, tone(['#6d5a4a', '#846b52', '#9c8060', '#b0936e'], 0.85 - (y - 132) / 50 + (hash(x >> 1, y >> 1) - 0.5) * 0.2, x, y));
+  for (let y = 132; y < VH; y++) for (let x = 0; x < W; x++) P(g, x, y, tone(['#6d5a4a', '#846b52', '#9c8060', '#b0936e'], 0.85 - (y - 132) / 50 + (hash(x >> 1, y >> 1) - 0.5) * 0.2, x, y));
   // neem trees (dawn palette)
   const tp = { trunk: '#5a463e', trunkL: '#6a5348', trunkD: '#3c2e2a', leaf: ['#2f3a36', '#3d4a40', '#4c5a48', '#5d6b52', '#6f7a5a'] };
-  setSeed(5); tree(g, 30, 150, 140, tp); tree(g, 296, 150, 120, tp);
+  setSeed(5); tree(g, 30 + o, 150, 140, tp); tree(g, 296 + o, 150, 120, tp); tree(g, o - 52, 150, 110, tp); tree(g, W - o + 58, 150, 128, tp);
   // ashram house (Hriday Kunj style): long, tiled roof, white walls, brown posts, red plinth
-  const x0 = 70, w = 150, base = 146, wallTop = 112;
+  const x0 = 70 + o, w = 150, base = 146, wallTop = 112;
   for (let y = wallTop; y < base; y++) for (let x = x0; x < x0 + w; x++) P(g, x, y, tone(['#c8b5a8', '#dccabb', '#ead9c6'], 0.75 - (x > x0 + w - 6 ? 0.4 : 0) + (hash(x, y) - 0.5) * 0.1, x, y));
   // verandah shade band and posts
   R(g, x0, wallTop, w, 4, '#9e8a80');
