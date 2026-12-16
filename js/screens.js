@@ -204,9 +204,9 @@ const Prologue = {
     A({ kind: 'clerk', x: 218, pose: 'stand', flip: true }); A({ kind: 'officer', x: 252, pose: 'stand', flip: true });
     const q = [A({ kind: 'peasant', v: 0, x: 176, pose: 'give' }), A({ kind: 'woman', v: 2, x: 148, pose: 'sad' }), A({ kind: 'peasant', v: 2, x: 120, pose: 'sad' }), A({ kind: 'peasant', v: 3, x: 92, pose: 'sad' }), A({ kind: 'woman', v: 1, x: 64, pose: 'sad' }), A({ kind: 'peasant', v: 1, x: 36, pose: 'sad' })];
     this.stack = 0; yield E.fadeTo(0, 1.2); this.caption = 'Taxes were raised to pay for the war.';
-    for (let i = 0; i < 3; i++) { this.flying = { x: 190, y: 124, tx: 206 + this.stack * 3, ty: 131 - this.stack * 2, t: 0 }; yield 0.7; this.stack++; this.flying = null; E.sfx('pick', 0.3);
-      const f = q.shift(); f.pose = 'sad'; f.walkTo(f.x - 220, 24); f.flip = true; for (const r of q) r.walkTo(r.x + 28, 22); yield 1.3; if (q[0]) q[0].pose = 'give'; }
-    yield 1.4; yield E.fadeTo(1, 1.2); this.actors = []; this.props = []; this.caption = ''; this.stack = 0;
+    for (let i = 0; i < 4; i++) { this.flying = { x: 190, y: 124, tx: 206 + this.stack * 3, ty: 131 - this.stack * 2, t: 0 }; yield 0.7; this.stack++; this.flying = null; E.sfx('pick', 0.3);
+      const f = q.shift(); f.pose = 'sad'; f.walkTo(f.x - 220, 24); f.flip = true; for (const r of q) r.walkTo(r.x + 28, 22); yield 1.3; if (q[0] && i < 3) q[0].pose = 'give'; } // the 4th man pays too; the rest wait sadly
+    yield 0.5; yield E.fadeTo(1, 1.2); this.actors = []; this.props = []; this.caption = ''; this.stack = 0;
     // ---- shot 3: influenza
     this.bg = PRO.hospital; pan(0, 100, 8);
     [30, 110, 190, 270, 350].forEach((x, i) => this.props.push({ img: PRO.beds[i], x, y: 132 }));

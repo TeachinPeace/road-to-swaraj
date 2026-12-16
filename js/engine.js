@@ -46,14 +46,15 @@ cv.addEventListener('pointerdown', e => {
   { const b = padAt(px, py); if (b) { if (b.tap) pressed[b.id] = true; return; } }
   const [ux, uy] = toUI(px, py);
   for (let i = uiButtons.length - 1; i >= 0; i--) { const b = uiButtons[i]; if (ux >= b.x && ux <= b.x + b.w && uy >= b.y && uy <= b.y + b.h) { if (!b.disabled) { E.sfx('click', 0.5); b.cb(); } return; } }
+  if (inJumpZone(px, py)) { ptrs.get(e.pointerId).jump = true; ripples.push({ x: px, y: py, t: 0 }); return; } // tap the right side = jump (hold = higher)
   pressed.ok = true; pressed.any = true; pressed.tap = true;
 });
-cv.addEventListener('pointermove', e => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX * S.dpr, y: e.clientY * S.dpr }); E.hover = toUI(e.clientX * S.dpr, e.clientY * S.dpr); });
+cv.addEventListener('pointermove', e => { const q = ptrs.get(e.pointerId); if (q) { q.x = e.clientX * S.dpr; q.y = e.clientY * S.dpr; } E.hover = toUI(e.clientX * S.dpr, e.clientY * S.dpr); });
 const up = e => { ptrs.delete(e.pointerId); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 function hitCircle(b, x, y) { return Math.hypot(x - b.cx, y - b.cy) <= b.r * 1.15; }
-function padHeld(id) { for (const p of ptrs.values()) { const b = padAt(p.x, p.y); if (b && b.id === id) return true; } return false; }
+function padHeld(id) { for (const p of ptrs.values()) { if (id === 'jump') { if (p.jump) return true; continue; } if (p.jump) continue; const b = padAt(p.x, p.y); if (b && b.id === id) return true; } return false; }
 function held(a) { return !!keys[a] || padHeld(a); }
 function hit(a) { return !!pressed[a]; }
 
@@ -234,19 +235,21 @@ function cornerButtons(c, opts) { // fullscreen + mute (+ pause) top-right
 
 // ---------------- touch pad ----------------
 const UIIMG = {}; for (const n of ['circle', 'left', 'right', 'jump', 'shield', 'talk']) { const im = new Image(); im.src = 'assets/ui/' + n + '.png'; UIIMG[n] = im; }
-let lastPad;
+let lastPad; const ripples = [];
+// Touch controls: ◀ ▶ under the left thumb; tap anywhere on the right half to jump (hold = higher);
+// Shield and Call side by side at the bottom right.
 function setPad(spec) { // spec: {firm:bool, call:bool, callLit:bool}
   lastPad = spec; padButtons = []; if (!spec || !E.touchMode) return;
-  const H = Math.min(S.W, S.H), L = S.safeL, Rr = S.W - S.safeR, by = S.H - H * 0.2; // thumbs rest a little in from the sides and up from the bottom
-  const r = H * 0.068, jr = H * 0.088;
-  padButtons.push({ id: 'left', cx: L + H * 0.17, cy: by, r, img: 'left' });
-  padButtons.push({ id: 'right', cx: L + H * 0.39, cy: by, r, img: 'right' });
-  padButtons.push({ id: 'jump', cx: Rr - H * 0.2, cy: S.H - H * 0.21, r: jr, img: 'jump', icon: true });
-  if (spec.firm) padButtons.push({ id: 'firm', cx: Rr - H * 0.44, cy: S.H - H * 0.15, r, img: 'shield', icon: true, tap: true, lit: spec.firmLit });
-  if (spec.call) padButtons.push({ id: 'call', cx: Rr - H * 0.33, cy: S.H - H * 0.44, r, img: 'talk', icon: true, tap: true, lit: spec.callLit, dim: !spec.callLit });
+  const H = Math.min(S.W, S.H), L = S.safeL, Rr = S.W - S.safeR, by = S.H - H * 0.2;
+  const r = H * 0.068;
+  padButtons.push({ id: 'left', cx: L + H * 0.17, cy: by, r, img: 'left', reach: 2.1 });
+  padButtons.push({ id: 'right', cx: L + H * 0.39, cy: by, r, img: 'right', reach: 2.1 });
+  if (spec.call) padButtons.push({ id: 'call', cx: Rr - H * 0.16, cy: S.H - H * 0.16, r, img: 'talk', icon: true, tap: true, lit: spec.callLit, dim: !spec.callLit, reach: 1.45 });
+  if (spec.firm) padButtons.push({ id: 'firm', cx: Rr - H * 0.37, cy: S.H - H * 0.16, r, img: 'shield', icon: true, tap: true, lit: spec.firmLit, reach: 1.45 });
 }
-// each button answers to touches well beyond what is drawn: the nearest button within ~2x its size wins
-function padAt(x, y) { let best = null, bd = 1e9; for (const b of padButtons) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d < 2.1 && d < bd) { bd = d; best = b; } } return best; }
+function inJumpZone(x, y) { return padButtons.length > 0 && x >= S.W * 0.5 && y >= Math.min(S.W, S.H) * 0.2; }
+// each button answers to touches beyond what is drawn: the nearest button within its reach wins
+function padAt(x, y) { let best = null, bd = 1e9; for (const b of padButtons) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d < (b.reach || 2) && d < bd) { bd = d; best = b; } } return best; }
 function drawPad(c) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of padButtons) {
@@ -255,6 +258,10 @@ function drawPad(c) {
     const img = UIIMG[b.icon ? 'circle' : b.img]; if (img.complete) c.drawImage(img, b.cx - b.r, b.cy - b.r, b.r * 2, b.r * 2);
     if (b.icon) { const im = UIIMG[b.img]; if (im.complete) c.drawImage(im, b.cx - b.r * 0.55, b.cy - b.r * 0.55, b.r * 1.1, b.r * 1.1); }
   }
+  // small ring where the right side was tapped to jump
+  const H = Math.min(S.W, S.H);
+  for (const q of ripples) { q.t += 1 / 60; const k = q.t / 0.3; c.globalAlpha = Math.max(0, 0.45 * (1 - k)); c.strokeStyle = '#fff'; c.lineWidth = H * 0.008; c.beginPath(); c.arc(q.x, q.y, H * (0.03 + 0.05 * k), 0, Math.PI * 2); c.stroke(); }
+  for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].t > 0.3) ripples.splice(i, 1);
   c.globalAlpha = 1;
 }
 
@@ -294,7 +301,7 @@ function tick(dt) {
 function go(s) { nextScreen = s; }
 function start(first) { screen = null; go(first); requestAnimationFrame(frame); }
 
-const E = { get VW() { return VW; }, BW, VH, UW, UH, S, FONT, buf, bctx, ctx, held, hit, pressed, keys, run, killScripts, say, bars, fadeTo, banner, fx, text, button, pixBox, cornerButtons, fsAvailable, isFs, toggleFs, iconPlay, iconPause, iconSound,
+const E = { _pad: () => padButtons, get VW() { return VW; }, BW, VH, UW, UH, S, FONT, buf, bctx, ctx, held, hit, pressed, keys, run, killScripts, say, bars, fadeTo, banner, fx, text, button, pixBox, cornerButtons, fsAvailable, isFs, toggleFs, iconPlay, iconPause, iconSound,
   music, holdMusic, sfx, snd, setMute, get muted() { return muted; }, save, writeSave, go, start, setPad, get time() { return time; }, set timeScale(v) { timeScale = v; }, get timeScale() { return timeScale; },
   bub, tick, ff: false, touchMode: false, paused: false, hover: null, fixedDt: 0, get screen() { return screen; } };
 return E;

@@ -403,7 +403,7 @@ function drawControls(c, d) {
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(-500, -500, 2400, 1800);
   E.pixBox(c, 640 - 360, 110, 720, 480, '#f6efdc', '#2e2018', 6);
   E.text(c, 'How to play', 640, 165, 46, '#2e2018', 'center', 800);
-  const rows = E.touchMode ? [['◀  ▶', 'Move'], ['Jump', 'Jump (hold for higher)'], ['Shield', 'Stand firm'], ['Talk', 'Call people']]
+  const rows = E.touchMode ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump (hold for higher)'], ['Shield', 'Stand firm'], ['Talk', 'Call people']]
     : [['←  →', 'Move'], ['Space', 'Jump  (hold for a higher jump)'], ['S', 'Stand firm'], ['C', 'Call people']];
   c.font = `700 30px ${E.FONT}`; const kw = Math.max(...rows.map(r => c.measureText(r[0]).width)) + 40; const kx = 400;
   rows.forEach(([k, v], i) => { const y = 240 + i * 74; E.pixBox(c, kx - kw / 2, y - 26, kw, 52, '#3a3f44', '#2e2018', 5); E.text(c, k, kx, y + 2, 28, '#fff', 'center', 700); E.text(c, v, kx + kw / 2 + 26, y + 2, 30, '#2e2018', 'left', 600); });
@@ -472,7 +472,7 @@ const STAGES = [
     }
     st.cutDone();
     if (!E.save.seen || !E.save.seen.controls) { st.showControls(); yield () => !st.controls; E.save.seen = E.save.seen || {}; E.save.seen.controls = true; E.writeSave(); }
-    st.play(); st.showHint('Run with ← →, jump over the planters’ guards!', 4);
+    st.play(); st.showHint(E.touchMode ? 'Move with ◀ ▶. Tap the right side of the screen to jump - hold for higher!' : 'Run with ← →, jump over the planters’ guards!', E.touchMode ? 5 : 4);
     for (const a of [a1, a2, a3]) a.pose = 'cheer';
     yield () => st.p.x > 300; st.showHint(E.touchMode ? 'People are hiding behind the bushes. Tap the talk button to call them!' : 'People are hiding behind the bushes. Press C to call them!', 5);
   },
@@ -530,7 +530,7 @@ const STAGES = [
       yield E.bars(false);
     }
     st.cutDone();
-    st.play(); st.showHint('Collect the 10 grain sacks before the tax collectors do! Hold jump to climb the roofs.', 5.5);
+    st.play(); st.showHint(E.touchMode ? 'Collect the 10 grain sacks before the tax collectors do! Hold your tap on the right side to jump onto the roofs.' : 'Collect the 10 grain sacks before the tax collectors do! Hold jump to climb the roofs.', 5.5);
   },
   *closing(st) {
     st.cutStart(); yield E.bars(true); st.camLock = Math.max(0, Math.min(st.W - 320, 2200));
