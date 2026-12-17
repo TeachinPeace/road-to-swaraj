@@ -84,6 +84,10 @@ function poseData(name, i) {
   else if (name === 'pull') { p.near = [24, 22]; p.far = [22, 23]; }
   else if (name === 'half') { p.near = [20, 13]; p.far = [10, 24]; }
   else if (name === 'climb') { const k = i % 2; p.climb = k ? 'far' : 'near'; p.near = [21, 6 + k * 5]; p.far = [20, 11 - k * 5]; }
+  else if (name === 'aim') { p.dy = 4; p.cower = true; p.near = [23, 16]; p.far = [21, 17]; }
+  else if (name === 'salute') { p.near = [20, 10]; p.far = [10, 25]; }
+  else if (name === 'sit') { p.sit = true; p.dy = 7; p.near = [18, 26]; p.far = [9, 26]; }
+  else if (name === 'fist') { p.near = [18, 4 + (i % 2)]; p.far = [10, 24]; }
   return p;
 }
 function drawPerson(sp, pose, fi) {
@@ -190,7 +194,9 @@ function drawPerson(sp, pose, fi) {
     else gLine(g, hx0 + 1, hy0 - 12, hx0 + 1, hy0 + 9, '#8a5a30', 1);
     layers.push(g);
   }
-  if (sp.item === 'rifle') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]); gLine(g, hx0 + 1, hy0 - 15, hx0 + 1, hy0 + 2, '#3a3a40', 1); gLine(g, hx0 + 1, hy0 + 2, hx0 + 2, hy0 + 7, '#6b4426', 2); layers.push(g); }
+  if (sp.item === 'rifle') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]);
+    if (pose === 'aim') { gLine(g, hx0 - 1, hy0, hx0 + 11, hy0, '#3a3a40', 1); gLine(g, hx0 - 7, hy0 + 1, hx0 - 1, hy0, '#6b4426', 2); }
+    else { gLine(g, hx0 + 1, hy0 - 15, hx0 + 1, hy0 + 2, '#3a3a40', 1); gLine(g, hx0 + 1, hy0 + 2, hx0 + 2, hy0 + 7, '#6b4426', 2); } layers.push(g); }
   // near arm
   const na = L(); gLine(na, X(16), Y(19), X(q.near[0]), Y(q.near[1]), armCol, 2);
   if (armCol !== skin) { gs(na, X(q.near[0]), Y(q.near[1]), skin); gs(na, X(q.near[0]) + 1, Y(q.near[1]), skin); }
@@ -200,6 +206,8 @@ function drawPerson(sp, pose, fi) {
     if (pose === 'carry') { const g = L(); drawSackG(g, X(8), Y(-3)); layers.push(g); }
   }
   if (sp.item === 'ledger' && pose !== 'carry' && pose !== 'climb') { const g = L(); gRect(g, X(q.near[0]) - 1, Y(q.near[1]) - 3, 5, 6, ['#8b2f2a', '#7a2925', '#5e1f1c']); layers.push(g); }
+  if (sp.item === 'scroll' && pose !== 'carry' && pose !== 'climb') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]); gRect(g, hx0 - 2, hy0 - 2, 6, 3, ['#fbf6e6', '#efe6cc', '#cfc3a0']); gs(g, hx0 + 1, hy0 - 2, '#a8322e'); gs(g, hx0 + 1, hy0, '#a8322e'); layers.push(g); }
+  if (sp.item === 'books' && pose !== 'cheer') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]); gRect(g, hx0 - 1, hy0 - 4, 4, 3, ['#7a3e2e', '#6a3426', '#4e2418']); gRect(g, hx0 - 1, hy0 - 1, 4, 2, ['#3e5a7a', '#344e6a', '#26394e']); layers.push(g); }
   if (sp.item === 'bundle') { const g = L(); gRect(g, X(q.near[0]), Y(q.near[1]) - 2, 4, 3, ['#9fb07a', '#8a9b68', '#6f7d53']); gs(g, X(q.near[0]) + 1, Y(q.near[1]) - 2, '#5a3a1f'); layers.push(g); }
   const out = grid(PW, PH);
   for (const l of layers) { outline(l); comp(out, l); }
@@ -227,9 +235,18 @@ const SPEC = {
   clerk: () => ({ skin: SKIN[2], top: { t: 'coat', c: '#e9e3d2', sleeves: true }, lower: { t: 'coat', c: '#e9e3d2' }, head: { t: 'cap', c: '#2b2b33' }, moustache: '#1d120c', feet: 'chappal' }),
   worker: (v = 0) => ({ skin: SKIN[(v + 1) % 4], top: { t: 'vest', c: ['#8a97a3', '#9a8d7a', '#7f8c7a'][v % 3] }, lower: { t: 'dhoti', c: '#d9d2c0' }, head: v % 2 ? { t: 'hair', c: '#221811' } : { t: 'turban', c: '#c9c0aa' }, moustache: '#1d120c', feet: 'bare' }),
   millwoman: (v = 0) => ({ skin: SKIN[(v + 3) % 4], top: { t: 'blouse', c: '#5a5f6e' }, lower: { t: 'sari', c: ['#6e5a7a', '#5f7a8a', '#8a5a4a'][v % 3] }, head: { t: 'veil', c: ['#6e5a7a', '#5f7a8a', '#8a5a4a'][v % 3] }, feet: 'bare' }),
+  official: (v = 0) => ({ skin: '#e2a98a', top: { t: 'coat', c: ['#34343c', '#3e3a36', '#2e3440'][v % 3], sleeves: true }, lower: { t: 'trousers', c: ['#2c2c33', '#35312e', '#282e38'][v % 3] }, head: { t: 'hair', c: ['#8a6a4a', '#c9b48a', '#5a4030'][v % 3] }, moustache: ['#8a5a30', '#b09a70', '#4a3020'][v % 3], feet: 'boots' }),
+  member: (v = 0) => ({ skin: SKIN[(v + 1) % 4], top: { t: 'coat', c: ['#e8e0cc', '#3a3530', '#d9cdb0', '#5a4a3a'][v % 4], sleeves: true }, lower: { t: 'trousers', c: '#ece6d6' }, head: [{ t: 'turban', c: '#e9e2cf' }, { t: 'cap', c: '#2b2b33' }, { t: 'turban', c: '#c9772f' }, { t: 'hair', c: '#241a14' }][v % 4], moustache: '#1d120c', beard: v === 2 ? '#3a3a3a' : null, feet: 'chappal' }),
+  railman: (v = 0) => ({ skin: SKIN[(v + 1) % 4], top: { t: 'kurta', c: ['#3f5f8a', '#4a6a92', '#36557d'][v % 3], sleeves: true }, lower: { t: 'trousers', c: ['#3a587f', '#435f85', '#324f74'][v % 3] }, head: v % 2 ? { t: 'cap', c: '#2b3440' } : { t: 'turban', c: '#e2dccb' }, moustache: '#1d120c', feet: 'chappal' }),
+  student: (v = 0) => ({ skin: SKIN[(v + 2) % 4], top: { t: 'kurta', c: ['#eeeadf', '#e6e1d2', '#f1ecdf'][v % 3], sleeves: true }, lower: { t: 'trousers', c: '#e4dfd2' }, head: v % 2 ? { t: 'hair', c: '#1f1712' } : { t: 'cap', c: '#2b2b33' }, item: 'books', feet: 'chappal' }),
+  shopkeeper: (v = 0) => ({ skin: SKIN[v % 4], top: { t: 'kurta', c: ['#e9e2cf', '#d8c89a', '#cfd6dc', '#e6d2b8'][v % 4], sleeves: true }, lower: { t: 'dhoti', c: '#efe9da' }, head: [{ t: 'cap', c: '#2b2b33' }, { t: 'turban', c: '#c9772f' }, { t: 'cap', c: '#5a2f2a' }, { t: 'turban', c: '#e9e2cf' }][v % 4], moustache: '#1d120c', feet: 'chappal' }),
+  scrollcop: (v = 0) => ({ skin: SKIN[1], top: { t: 'uniform', c: '#b59a62', sleeves: true }, lower: { t: 'shorts', c: '#a88e58' }, puttees: true, head: { t: 'cap', c: '#2f3b57' }, capBand: '#c9a24a', belt: '#4a3018', moustache: '#1d120c', item: v === 1 ? null : 'scroll', feet: 'boots' }),
+  rifleman: () => Object.assign(SPEC.sepoy(), { item: 'rifle' }),
+  elder: (v = 0) => ({ skin: SKIN[(v + 3) % 4], top: { t: 'kurta', c: ['#ece6d6', '#dcd3bd'][v % 2], sleeves: true }, lower: { t: 'dhoti', c: '#efe9da' }, head: { t: 'turban', c: ['#f1ede2', '#d9cfa8'][v % 2] }, moustache: '#e0ddd5', beard: '#e0ddd5', feet: 'bare' }),
+  sikh: (v = 0) => ({ skin: SKIN[(v + 2) % 4], top: { t: 'kurta', c: ['#e6e0cf', '#cfd6dc', '#d8c89a', '#e9e2cf'][v % 4], sleeves: true }, lower: { t: 'trousers', c: '#ece6d6' }, head: { t: 'turban', c: ['#d07a2c', '#2f4a7a', '#e9e2cf', '#8a2f2a'][v % 4] }, moustache: '#1d120c', beard: '#1d120c', feet: 'bare' }),
   nurse: () => ({ skin: '#e2a98a', top: { t: 'coat', c: '#f4f1ea', sleeves: true }, lower: { t: 'coat', c: '#f4f1ea' }, head: { t: 'nurse', c: '#f4f1ea' }, feet: 'chappal' }),
 };
-const POSES = { stand: 1, walk: 4, cower: 1, cheer: 2, raise: 1, dazed: 1, give: 1, point: 1, sad: 1, pull: 1, carry: 4 };
+const POSES = { stand: 1, walk: 4, cower: 1, cheer: 2, raise: 1, dazed: 1, give: 1, point: 1, sad: 1, pull: 1, carry: 4, climb: 2, aim: 1, salute: 1, sit: 1, fist: 2 };
 const peopleCache = {};
 function person(kind, v, pose, fi) {
   const key = kind + v + pose + (fi || 0);
@@ -286,8 +303,10 @@ const OV = {
   hat: { at: [7, 0], pal: { H: '#2a2a30', h: '#141417', L: '#4c4c58', b: '#55555f', K: '#0a0a0c' }, rows: ['...KKKKKKKKKK...', '...KHLHHHHHhK...', '...KHLHHHHHhK...', '...KHLHHHHHhK...', '...KHLHHHHHhK...', '...KbbbbbbbbK...', '..KKHHHHHHHhKK..', 'KKKKKKKKKKKKKKKK', '.KhhhhhhhhhhhhK.', '..KKKKKKKKKKKK..'] },
 };
 const dressCache = {};
+const HEADWEAR_BODY = { suit: 1, kathiawadi: 1, hero: 1 }; // full-body outfits with their own headwear hide the Face item
 function gandhiDressed(name, wear, shades) {
-  wear = wear || {}; const key = name + '|' + (wear.head || '') + (wear.face || '') + (wear.body || '') + (wear.feet || '') + (wear.back || '') + (shades ? 's' : '');
+  wear = wear || {}; const face = HEADWEAR_BODY[wear.body] ? null : wear.face;
+  const key = name + '|' + (face || '') + '|' + (wear.body || '') + '|' + (wear.feet || '') + '|' + (wear.back || '') + (shades ? 's' : '');
   if (dressCache[key]) return dressCache[key];
   const F = G._F[name]; if (!F) return G[name];
   const g = grid(32, 40); g.a = F.a.slice();
@@ -296,32 +315,55 @@ function gandhiDressed(name, wear, shades) {
   const at = (x, y) => (y >= 0 && y < 40 && x >= 0 && x < 32) ? g.a[y * 32 + x] : null;
   const set = (x, y, c) => { if (y >= 0 && y < 40 && x >= 0 && x < 32) g.a[y * 32 + x] = c; };
   const recolor = (y0, y1, map, x0, x1) => { for (let y = y0 + dy; y <= y1 + dy; y++) for (let x = (x0 || 0); x <= (x1 == null ? 31 : x1); x++) { const c = at(x, y); if (c && map[c]) set(x, y, map[c]); } };
-  // back: charkha (only behind him)
+  // draw a shape on its own grid, outline it, then put it BEHIND Gandhi (only where he has no pixels)
+  const behind = fn => { const s = grid(32, 40); fn((x, y, c) => gs(s, x, y + dy, c)); outline(s, '#2e2018'); for (let i = 0; i < s.a.length; i++) if (s.a[i] && !g.a[i]) g.a[i] = s.a[i]; };
+  // ---------- back ----------
   if (wear.back === 'charkha') { const cx = 5, cy = 22 + dy; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = Math.hypot(x, y); if (at(cx + x, cy + y)) continue; if (d <= 5.6 && d > 4.4) set(cx + x, cy + y, '#8a5a30'); else if (d <= 6.4 && d > 4.4) set(cx + x, cy + y, '#2e2018'); else if (d < 4.4 && (x === 0 || y === 0 || Math.abs(x) === Math.abs(y))) set(cx + x, cy + y, '#6b4426'); }
     set(cx, cy, '#2e2018'); for (let y = cy + 5; y <= cy + 8; y++) if (!at(cx + 3, y)) set(cx + 3, y, '#5e3b1c'); }
-  // body
+  else if (wear.back === 'umbrella') behind(put => { // closed black umbrella slung across the back
+    for (let i = 0; i <= 20; i++) { const x = 3 + i * 0.45, y = 31 - i; put(x, y, '#26262c'); put(x + 1, y, i > 3 && i < 17 ? '#44444e' : '#26262c'); if (i > 5 && i < 15) put(x - 1, y, '#1a1a1f'); }
+    put(12, 10, '#b8b8c0'); put(12, 9, '#b8b8c0'); for (const [x, y] of [[3, 32], [2, 33], [2, 34], [3, 35], [4, 35], [5, 34]]) put(x, y, '#7a4a28'); });
+  else if (wear.back === 'bag') { behind(put => { // canvas school satchel on the back
+      for (let y = 19; y <= 27; y++) for (let x = 2; x <= 8; x++) put(x, y, y <= 21 ? '#7d6a3e' : (x === 2 ? '#7d6a3e' : '#a08b55')); put(5, 22, '#d4af4a'); put(5, 23, '#d4af4a'); });
+    for (let i = 0; i <= 6; i++) { const x = 16 - i, y = 18 + i + dy; if (at(x, y) && at(x, y) !== 'K') set(x, y, '#5a3d24'); } }
+  // ---------- full body ----------
   if (wear.body === 'suit') { // black barrister suit, white shirt collar
     const J = '#26262b', j = '#151518', T = '#303036', t = '#1d1d21';
     recolor(18, 23, { H: J, h: j, S: J, s: j }, 0, 23);
     recolor(24, 29, { W: T, w: t, H: T, h: t, S: T, s: t, C: '#0c0c0e' });
     recolor(28, 34, { S: T, s: t, C: '#0c0c0e' });
-    // white shirt front + collar wings (he faces right: the chest is at x 15-19)
     const WS = '#fbfaf6', ws = '#cfcabd';
     for (const [x, y, c] of [[15, 18, WS], [16, 18, WS], [17, 18, WS], [18, 18, WS], [19, 18, ws], [16, 19, WS], [17, 19, WS], [18, 19, WS], [17, 20, WS], [18, 20, ws], [17, 21, ws],
       [13, 17, WS], [14, 17, WS], [15, 17, WS], [17, 17, WS], [18, 17, WS], [19, 17, ws]]) if (at(x, y + dy)) set(x, y + dy, c);
-    set(16, 17 + dy, '#0c0c0e'); set(16, 18 + dy, '#0c0c0e'); // little black tie knot
-    // shoe shine
+    set(16, 17 + dy, '#0c0c0e'); set(16, 18 + dy, '#0c0c0e');
     for (let x = 0; x < 32; x++) for (let y = 31 + dy; y <= 33 + dy; y++) if (at(x, y) === '#0c0c0e' && at(x - 1, y) === '#2e2018' && at(x + 1, y) === '#0c0c0e') { set(x + 1, y, '#3a3a42'); break; }
   } else if (wear.body === 'kathiawadi') {
     recolor(18, 23, { H: '#efe3c4', h: '#cdbb92', S: '#efe3c4', s: '#cdbb92' }, 0, 23);
     recolor(24, 27, { W: '#efe3c4', w: '#cdbb92' });
     for (let x = 8; x <= 19; x++) if (at(x, 27 + dy) === '#efe3c4') set(x, 27 + dy, '#b0894a');
+  } else if (wear.body === 'hero') { // our own superhero: blue suit, short red cape, half-mask, charkha-wheel emblem
+    const B = '#2f5fa8', b = '#22477f', R2 = '#c0362f', r2 = '#86231f', Y = '#efc23e';
+    behind(put => { for (let y = 17; y <= 29; y++) { const w = 2 + Math.floor((y - 17) * 0.42); for (let x = 9 - w; x <= 8; x++) put(x, y, x === 9 - w || y === 29 ? r2 : R2); } });
+    recolor(18, 31, { H: B, h: b, W: B, w: b, S: B, s: b });
+    for (let x = 0; x < 32; x++) if (at(x, 24 + dy) === B || at(x, 24 + dy) === b) set(x, 24 + dy, Y);
+    recolor(30, 34, { C: R2, S: R2, s: r2 });
+    for (const [x, y] of [[12, 19], [13, 19], [14, 19], [12, 20], [14, 20], [12, 21], [13, 21], [14, 21]]) if (at(x, y + dy)) set(x, y + dy, Y);
+    if (at(13, 20 + dy)) set(13, 20 + dy, R2);
+    recolor(6, 12, { S: '#1f2c4e', s: '#16203a' }, 9, 31); // half-mask over the eyes and the top of the head
   }
-  if (wear.feet === 'khadau') recolor(28, 34, { C: '#c99a5c' });
-  // face
-  if (wear.face === 'shades' || shades) { recolor(9, 14, { L: '#0b0b0d', E: '#0b0b0d', G: '#0b0b0d' }); for (const x of [13, 18]) if (at(x, 11 + dy) === '#0b0b0d') set(x, 11 + dy, '#8fb3c8'); }
-  // head
-  const ov = wear.head === 'cap' ? OV.cap : wear.head === 'kathiawadi' ? OV.turban : wear.head === 'suit' ? OV.hat : null;
+  // ---------- feet ----------
+  if (wear.feet === 'shoes') { recolor(28, 35, { C: '#3a2214' }); recolor(31, 35, { S: '#3a2214', s: '#2a180e' }); for (let y = 31 + dy; y <= 34 + dy; y++) for (let x = 0; x < 31; x++) if (at(x, y) === '#3a2214' && at(x + 1, y) === '#3a2214' && at(x, y - 1) === '#2e2018') { set(x + 1, y, '#6e4428'); break; } }
+  else if (wear.feet === 'clogs') { recolor(28, 35, { C: '#5fbf4a' }); recolor(31, 35, { S: '#5fbf4a', s: '#45963a' }); for (let y = 30 + dy; y <= 34 + dy; y++) for (let x = 0; x < 32; x += 2) if (at(x, y) === '#5fbf4a' && at(x + 1, y) === '#5fbf4a' && at(x - 1, y) === '#5fbf4a') set(x, y, '#3a7a2e'); }
+  else if (wear.feet === 'hightops') { recolor(28, 35, { S: '#f1f0ea', s: '#c9c8c0', C: '#f1f0ea' }, 0, 22); for (let y = 30 + dy; y <= 34 + dy; y++) for (let x = 0; x < 23; x++) if (at(x, y) === '#f1f0ea' && at(x, y + 1) && at(x, y + 1) !== '#f1f0ea' && at(x, y + 1) !== '#c9c8c0') set(x, y, '#c8322e'); }
+  // ---------- face ----------
+  if (face === 'shades' || shades) { recolor(9, 14, { L: '#0b0b0d', E: '#0b0b0d', G: '#0b0b0d' }); for (const x of [13, 18]) if (at(x, 11 + dy) === '#0b0b0d') set(x, 11 + dy, '#8fb3c8'); }
+  if (face === 'headband') { recolor(8, 8, { S: '#c8322e', s: '#9e2420' }); recolor(9, 9, { S: '#9e2420', s: '#7e1c19' }); for (const [x, y, c] of [[8, 8, '#c8322e'], [7, 9, '#c8322e'], [6, 10, '#9e2420'], [6, 9, '#2e2018'], [5, 10, '#2e2018'], [7, 8, '#2e2018']]) if (!at(x, y + dy)) set(x, y + dy, c); }
+  if (face === 'helmet') { // open-face scooter helmet with a red stripe, little peak and chin strap
+    for (let y = 2; y <= 10; y++) for (let x = 6; x <= 23; x++) { const nx = (x + 0.5 - 15) / 8.6, ny = (y + 0.5 - 10.5) / 8; const d = nx * nx + ny * ny; if (d > 1) continue;
+      const edge = d > 0.78 || y === 10; set(x, y + dy, edge ? '#2e2018' : (x === 14 || x === 15) ? '#c8322e' : (nx < -0.35 && ny < -0.2 ? '#ffffff' : (nx > 0.4 ? '#cfcac0' : '#efebe2'))); }
+    for (const [x, y] of [[21, 10], [22, 10], [23, 10], [22, 9]]) set(x, y + dy, '#3a3a42');
+    for (const [x, y] of [[9, 11], [9, 12], [10, 13], [11, 14]]) if (at(x, y + dy)) set(x, y + dy, '#4a3018'); }
+  const ov = face === 'cap' ? OV.cap : wear.body === 'kathiawadi' ? OV.turban : wear.body === 'suit' ? OV.hat : null;
   if (ov) ov.rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') set(ov.at[0] + i, ov.at[1] + j + dy, ov.pal[ch]); }));
   const c = charGridCanvas(g, G._pal); dressCache[key] = c; return c;
 }
@@ -702,5 +744,5 @@ function tableSprite() { const p = pg(44, 16); R(p, 0, 0, 44, 3, '#6b4a2e'); R(p
 
 return { VW, VH, GY, K, pg, P, R, tone, rnd, setSeed, hash, shadeOf, tree, hut, bungalow, bush, skyLayer, hillsLayer, farFields, paintGround, khedaHouse, charpai, haystack, cart, well,
   ashramScene, villageWide, officeScene, hospitalScene, hospitalBed, harbourScene, steamer, millBack, machineBlock, millGate, steamPipe,
-  person, gandhiDressed, sackSprite, starSprite, rupeeBundle, lathiSprite, tableSprite, rifleSprite, rifleStack, buildGandhi, G, DAY_SKY, TREE_PAL, HUT_PAL, outlineCanvas };
+  person, gandhiDressed, SPEC, drawPersonGrid: drawPerson, grid, gs, gg, gEll, gRect, gLine, outline, gridCanvas, tri, SKIN, sackSprite, starSprite, rupeeBundle, lathiSprite, tableSprite, rifleSprite, rifleStack, buildGandhi, G, DAY_SKY, TREE_PAL, HUT_PAL, outlineCanvas };
 })();

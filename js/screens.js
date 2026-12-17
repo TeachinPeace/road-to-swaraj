@@ -25,33 +25,43 @@ class Actor {
   head() { return { x: this.x, y: this.y - 34 }; }
 }
 
-// ---------------- shop (items unlock with supporters) ----------------
+// ---------------- shop = Gandhi's wardrobe (looks only; items unlock, nothing is spent) ----------------
 const SHOP = (() => {
+  const TABS = [{ id: 'feet', name: 'Feet' }, { id: 'face', name: 'Face' }, { id: 'body', name: 'Full body' }, { id: 'back', name: 'Back' }];
   const ITEMS = [
-    { id: 'khadau', name: 'Wooden sandals', cost: 100, slots: ['feet'] },
-    { id: 'cap', name: 'Gandhi cap', cost: 150, slots: ['head'] },
-    { id: 'shades', name: 'Sunglasses', cost: 200, slots: ['face'] },
-    { id: 'kathiawadi', name: 'Kathiawadi turban & angarkha', cost: 240, slots: ['head', 'body'] },
-    { id: 'suit', name: 'Barrister suit', cost: 280, slots: ['head', 'body'] },
-    { id: 'charkha', name: 'Charkha', firm: 7, slots: ['back'] },
+    { id: 'shoes', name: 'Leather shoes', tab: 'feet', cost: 60 },
+    { id: 'clogs', name: 'Foam clogs', tab: 'feet', cost: 600 },
+    { id: 'hightops', name: 'Basketball high-tops', tab: 'feet', cost: 1300 },
+    { id: 'shades', name: 'Sunglasses', tab: 'face', cost: 120 },
+    { id: 'cap', name: 'Gandhi cap', tab: 'face', cost: 180 },
+    { id: 'headband', name: 'Headband', tab: 'face', skill: 'headband', need: ['Level 2: close all 10 shutters', 'without being hit by a scroll'] },
+    { id: 'helmet', name: 'Scooter helmet', tab: 'face', cost: 1000 },
+    { id: 'suit', name: 'Barrister suit', tab: 'body', cost: 250 },
+    { id: 'kathiawadi', name: 'Kathiawadi turban & angarkha', tab: 'body', cost: 450 },
+    { id: 'hero', name: 'Superhero suit', tab: 'body', skill: 'finale', need: ['Finish the whole game', '(Finale included)'] },
+    { id: 'charkha', name: 'Charkha', tab: 'back', firm: 7 },
+    { id: 'umbrella', name: 'Umbrella', tab: 'back', cost: 330 },
+    { id: 'bag', name: 'School bag', tab: 'back', skill: 'schoolbag', need: ['Level 3: get every student', 'out of the government school'] },
   ];
   const POLICE = ['champaran-0', 'champaran-1', 'champaran-2', 'ahmedabad-0', 'ahmedabad-1', 'ahmedabad-2', 'ahmedabad-3'];
   const supporters = () => Object.values(E.save.best || {}).reduce((a, b) => a + b, 0);
   const firmCount = () => POLICE.filter(k => E.save.firm && E.save.firm[k]).length;
-  const unlocked = it => it.firm ? firmCount() >= it.firm : supporters() >= it.cost;
-  const wearing = it => { const w = E.save.wear || {}; return it.slots.every(s => w[s] === it.id); };
-  function toggle(it) {
-    const w = E.save.wear = E.save.wear || {};
-    if (wearing(it)) it.slots.forEach(s => delete w[s]);
-    else { for (const s of it.slots) { const o = ITEMS.find(i => i.id === w[s]); if (o) o.slots.forEach(ss => delete w[ss]); } it.slots.forEach(s => w[s] = it.id); }
-    E.writeSave();
-  }
-  return { ITEMS, POLICE, supporters, firmCount, unlocked, wearing, toggle };
+  const unlocked = it => it.firm ? firmCount() >= it.firm : it.skill ? !!(E.save.skill && E.save.skill[it.skill]) : supporters() >= it.cost;
+  const wearing = it => (E.save.wear || {})[it.tab] === it.id;
+  function toggle(it) { const w = E.save.wear = E.save.wear || {}; if (wearing(it)) delete w[it.tab]; else w[it.tab] = it.id; E.writeSave(); }
+  // older saves stored {head, face, body, feet, back}; move them to the 4 tabs
+  (function migrate() {
+    const w = E.save.wear; if (!w || !('head' in w || w.feet === 'khadau')) return; const n = {};
+    if (w.face === 'shades') n.face = 'shades'; if (w.head === 'cap') n.face = 'cap';
+    if (w.head === 'suit' || w.body === 'suit') n.body = 'suit'; if (w.head === 'kathiawadi' || w.body === 'kathiawadi') n.body = 'kathiawadi';
+    if (w.back === 'charkha') n.back = 'charkha'; E.save.wear = n; E.writeSave();
+  })();
+  return { TABS, ITEMS, POLICE, supporters, firmCount, unlocked, wearing, toggle };
 })();
 const Shop = {
-  enter() { if (!ASHRAM) ASHRAM = ART.ashramScene(); E.music('menu'); E.fadeTo(0, 3); E.setPad(null); this.t = 0; this.tryOn = null; },
+  enter() { if (!ASHRAM) ASHRAM = ART.ashramScene(); E.music('menu'); E.fadeTo(0, 3); E.setPad(null); this.t = 0; this.tryOn = null; this.tab = this.tab || 'feet'; },
   update(dt) { this.t += dt; if (E.pressed.pause) E.go(Title); },
-  previewWear() { const w = Object.assign({}, E.save.wear || {}); const it = this.tryOn; if (it && !SHOP.wearing(it)) { for (const s of it.slots) { const o = SHOP.ITEMS.find(i => i.id === w[s]); if (o) o.slots.forEach(ss => delete w[ss]); } it.slots.forEach(s => w[s] = it.id); } return w; },
+  previewWear() { const w = Object.assign({}, E.save.wear || {}); const it = this.tryOn; if (it && !SHOP.wearing(it)) w[it.tab] = it.id; return w; },
   draw(b) {
     b.drawImage(ASHRAM, -(ASHRAM.width - 320) / 2, 0); b.fillStyle = 'rgba(20,16,14,0.6)'; b.fillRect(-60, 0, 440, 180);
     b.fillStyle = 'rgba(246,239,220,0.12)'; b.fillRect(22, 38, 116, 132);
@@ -59,21 +69,28 @@ const Shop = {
     b.drawImage(img, 32, 40, 96, 120);
   },
   ui(c) {
-    E.text(c, 'Shop', 640, 62, 58, '#fff4dc', 'center', 800);
+    E.text(c, 'Shop', 640, 56, 58, '#fff4dc', 'center', 800);
     E.button(c, 'back', E.S.UX0 + 24, 18, 140, 64, '◀ Back', () => E.go(Title), { fill: '#3a3f44', size: 28 });
     E.cornerButtons(c);
     E.pixBox(c, 120, 660, 320, 48, 'rgba(36,28,22,0.85)', 'rgba(0,0,0,0)', 5);
     E.text(c, `★ ${SHOP.supporters()} supporters`, 280, 685, 28, '#f2c14e', 'center', 800);
     if (this.tryOn && !SHOP.unlocked(this.tryOn)) E.text(c, 'Preview', 280, 132, 28, '#f2c14e', 'center', 700);
-    SHOP.ITEMS.forEach((it, i) => {
-      const x = 600 + (i % 2) * 330, y = 110 + Math.floor(i / 2) * 190, w = 310, h = 172;
+    // tabs
+    SHOP.TABS.forEach((tb, i) => { const on = this.tab === tb.id; E.button(c, 'tab' + i, 560 + i * 172, 100, 160, 64, tb.name, () => { this.tab = tb.id; }, { fill: on ? '#c9772f' : '#3a3f44', size: 28 }); });
+    const w = E.save.wear || {}; const hideFace = this.tab === 'face' && ['suit', 'kathiawadi', 'hero'].includes(w.body);
+    if (hideFace) E.text(c, 'Hidden while the full-body outfit is worn', 900, 186, 22, '#f2c14e', 'center', 700);
+    SHOP.ITEMS.filter(it => it.tab === this.tab).forEach((it, i) => {
+      const x = 560 + (i % 2) * 344, y = 204 + Math.floor(i / 2) * 224, cw = 328, ch = 208;
       const open = SHOP.unlocked(it), on = SHOP.wearing(it), sel = this.tryOn === it;
-      E.pixBox(c, x, y, w, h, open ? (on ? '#fff0c4' : '#f6efdc') : '#9a9086', sel ? '#c9772f' : '#2e2018', 6);
-      c.font = `800 28px ${E.FONT}`; const lines = it.name.length > 18 ? [it.name.split(' & ')[0] + ' &', it.name.split(' & ')[1]] : [it.name];
-      lines.forEach((l, j) => E.text(c, l, x + w / 2, y + 38 + j * 32 - (lines.length - 1) * 10, 27, '#2e2018', 'center', 800));
-      if (open) E.button(c, 'w' + i, x + 50, y + 100, w - 100, 56, on ? 'Wearing ✓' : 'Wear', () => { SHOP.toggle(it); this.tryOn = it; }, { fill: on ? '#5f7f4a' : '#c9772f', size: 28 });
-      else { const label = it.firm ? `Stand firm vs all 7 police (${SHOP.firmCount()}/7)` : `🔒 ${it.cost} supporters`; E.text(c, label, x + w / 2, y + 112, it.firm ? 20 : 26, '#2e2018', 'center', 700);
-        E.button(c, 't' + i, x + 70, y + 130, w - 140, 34, 'Try on', () => { this.tryOn = it; }, { fill: '#6b5a4a', size: 20 }); }
+      E.pixBox(c, x, y, cw, ch, open ? (on ? '#fff0c4' : '#f6efdc') : '#9a9086', sel ? '#c9772f' : '#2e2018', 6);
+      c.font = `800 27px ${E.FONT}`; const lines = []; let line = ''; for (const wd of it.name.split(' ')) { const tt = line ? line + ' ' + wd : wd; if (c.measureText(tt).width > cw - 30 && line) { lines.push(line); line = wd; } else line = tt; } lines.push(line);
+      lines.forEach((l, j) => E.text(c, l, x + cw / 2, y + 42 + j * 31 - (lines.length - 1) * 12, 27, '#2e2018', 'center', 800));
+      if (open) E.button(c, 'w' + i, x + 50, y + 118, cw - 100, 60, on ? 'Wearing ✓' : 'Wear', () => { SHOP.toggle(it); this.tryOn = null; }, { fill: on ? '#5f7f4a' : '#c9772f', size: 28 });
+      else {
+        const lab = it.firm ? ['Stand firm against all 7', `Level 1 police (${SHOP.firmCount()}/7)`] : it.need ? it.need : [`🔒 ${it.cost} supporters`];
+        lab.forEach((l, j) => E.text(c, l, x + cw / 2, y + 104 + j * 24 - (lab.length - 1) * 10, lab.length > 1 ? 21 : 26, '#2e2018', 'center', 700));
+        E.button(c, 't' + i, x + 74, y + 148, cw - 148, 44, sel ? 'Take off' : 'Try on', () => { this.tryOn = sel ? null : it; }, { fill: '#6b5a4a', size: 22 });
+      }
     });
   },
 };
@@ -101,7 +118,7 @@ let ASHRAM = null;
 const Title = {
   enter() { if (!ASHRAM) ASHRAM = ART.ashramScene(); this.t = 0; E.music('menu'); E.fadeTo(0, 3); E.setPad(null); this.gx = this.walkIn ? -20 : 246; this.walkIn = false; this.birds = [[-20, 40, 0], [-60, 52, 1.3], [-90, 34, 2.1]]; },
   update(dt) { this.t += dt; if (this.gx < 246) this.gx = Math.min(246, this.gx + dt * 42); for (const b of this.birds) { b[0] += dt * 9; if (b[0] > 380) b[0] = -70; } if (E.pressed.ok && !E.pressed.tap) this.play(); },
-  play() { const s = E.save; if (!s.prologue) E.go(Prologue); else if (s.done < 3) E.go(makeStage(s.done)); else E.go(Levels); },
+  play() { const s = E.save; if (!s.prologue) E.go(Prologue); else if (s.done < STAGES.length) E.go(makeStage(s.done)); else E.go(Levels); },
   draw(b) {
     b.drawImage(ASHRAM, -(ASHRAM.width - 320) / 2, 0);
     // birds
@@ -144,8 +161,8 @@ const Levels = {
     E.button(c, 'pro', 640 - 210, 118, 420, 60, s.prologue ? 'Prologue: India during WWI' : 'Prologue: India during WWI', () => E.go(Prologue), { fill: '#6b5a4a', size: 26 });
     const cards = [
       { n: 1, name: 'First Satyagrahas', ok: true },
-      { n: 2, name: 'Rowlatt Satyagraha', ok: s.done >= 3, soon: true },
-      { n: 3, name: 'Khilafat & Non-Cooperation', ok: false, soon: true },
+      { n: 2, name: 'Rowlatt Satyagraha', ok: s.prologue && s.done >= 3 },
+      { n: 3, name: 'Khilafat & Non-Cooperation', ok: s.done >= 4, soon: true },
     ];
     cards.forEach((cd, i) => {
       const x = 70 + i * 390, y = 208, w = 360, h = 430;
@@ -158,6 +175,9 @@ const Levels = {
           E.button(c, 'st' + j, x + 40, y + 150 + j * 90, w - 80, 74, (done ? '✓ ' : '') + nm, () => E.go(makeStage(j)), { disabled: !open, fill: done ? '#5f7f4a' : '#c9772f', size: 30 });
         });
         if (!s.prologue) E.text(c, 'Play the prologue first', x + w / 2, y + 128, 22, '#a0502e', 'center', 700);
+      } else if (cd.n === 2 && cd.ok) {
+        const done = s.done > 3; E.button(c, 'st3', x + 40, y + 150, w - 80, 74, (done ? '✓ ' : '') + 'Hartal, 1919', () => E.go(makeStage(3)), { fill: done ? '#5f7f4a' : '#c9772f', size: 30 });
+        E.text(c, 'Shops, scrolls and', x + w / 2, y + 278, 22, '#5a4636', 'center', 600); E.text(c, 'Jallianwala Bagh', x + w / 2, y + 306, 22, '#5a4636', 'center', 600);
       } else {
         E.text(c, cd.ok ? 'Coming soon' : '🔒 Locked', x + w / 2, y + 250, 34, cd.ok ? '#5a4636' : '#3a332c', 'center', 700);
         if (!cd.ok) E.text(c, 'Finish Level ' + (cd.n - 1) + ' to unlock', x + w / 2, y + 300, 22, '#3a332c', 'center', 600);
@@ -176,7 +196,7 @@ function buildPrologueArt() {
 }
 const Prologue = {
   enter() {
-    buildPrologueArt(); this.camX = 0; this.actors = []; this.props = []; this.bg = null; this.caption = ''; this.capA = 0; this.title = 1; this.showPlay = false; this.ship = null; this.flying = null; this.drops = [];
+    buildPrologueArt(); this.dateTop = ''; this.dateA = 0; this.camX = 0; this.actors = []; this.props = []; this.bg = null; this.caption = ''; this.capA = 0; this.title = 1; this.showPlay = false; this.ship = null; this.flying = null; this.drops = [];
     E.setPad(null); E.fx.fade = 1; E.music('sad');
     this.canSkip = !!E.save.prologue; E.run(this.script());
   },
@@ -214,7 +234,7 @@ const Prologue = {
     yield E.fadeTo(0, 1.2); this.caption = 'Then the influenza epidemic spread across the country.';
     yield 7; yield E.fadeTo(1, 1.4); this.actors = []; this.props = []; this.caption = '';
     // ---- shot 4: the ship arrives
-    this.title = 0; this.bg = PRO.harbour; this.pan = null; this.camX = 140;
+    this.title = 0; this.dateTop = 'January 1915'; this.bg = PRO.harbour; this.pan = null; this.camX = 140;
     this.ship = { x: -240, y: 76 };
     E.music('epic', { loop: false, vol: 0.7 });
     yield E.fadeTo(0, 1.4);
@@ -236,6 +256,7 @@ const Prologue = {
     for (const a of this.actors) a.update(dt);
     if (this.flying) this.flying.t += dt;
     this.capA = this.caption ? Math.min(1, this.capA + dt * 1.5) : Math.max(0, this.capA - dt * 3);
+    this.dateA = this.dateTop && E.fx.fade < 0.6 ? Math.min(1, this.dateA + dt * 1.2) : this.dateA;
     if (this.showPlay && (E.pressed.ok && !E.pressed.tap)) this.next();
   },
   next() { E.save.prologue = true; E.writeSave(); Title.walkIn = true; E.go(Title); },
@@ -255,6 +276,7 @@ const Prologue = {
   get camY() { return 0; },
   ui(c) {
     if (this.title) { c.globalAlpha = this.title; E.pixBox(c, 640 - 260, 22, 520, 70, 'rgba(36,28,22,0.82)', 'rgba(0,0,0,0)', 6); E.text(c, 'India during WWI', 640, 60, 44, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
+    if (this.dateTop && this.dateA > 0) { c.globalAlpha = this.dateA; E.pixBox(c, 640 - 220, 22, 440, 70, 'rgba(36,28,22,0.82)', 'rgba(0,0,0,0)', 6); E.text(c, this.dateTop, 640, 60, 44, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
     if (this.capA > 0 && this.caption) { c.globalAlpha = this.capA; c.font = `600 32px ${E.FONT}`; const w = c.measureText(this.caption).width + 60; E.pixBox(c, 640 - w / 2, 616, w, 64, 'rgba(36,28,22,0.82)', 'rgba(0,0,0,0)', 6); E.text(c, this.caption, 640, 650, 32, '#f3e6c8', 'center', 600); c.globalAlpha = 1; }
     E.cornerButtons(c);
     if (this.canSkip && !this.showPlay) E.button(c, 'skip', E.S.UX1 - 190, 96, 170, 60, 'Skip ▶▶', () => this.next(), { fill: '#3a3f44', size: 26 });

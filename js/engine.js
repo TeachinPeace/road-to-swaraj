@@ -4,7 +4,7 @@ const E = (() => {
 const BW = 320, VH = 180, UW = 1280, UH = 720, MAXW = 400; let VW = BW; // long phones see more of the world (up to 400 px wide), never stretched
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH;
-const bctx = buf.getContext('2d'); bctx.imageSmoothingEnabled = false;
+const bctx = buf.getContext('2d', { willReadFrequently: true }); bctx.imageSmoothingEnabled = false;
 const S = { W: 0, H: 0, dpr: 1, z: 1, ox: 0, oy: 0, u: 1, M: 0, uox: 0, UX0: 0, UX1: UW, safeL: 0, safeR: 0 };
 const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)'; document.body.appendChild(safeProbe);
 const FONT = '"Baloo 2", "Segoe UI", system-ui, sans-serif';
@@ -113,7 +113,25 @@ const snd = {
   whoosh() { noise(0.3, 2200, 1.4, 0.12); },
   hiss() { noise(0.7, 4000, 0.5, 0.06); },
   chime() { tone(660, 660, 0.25, 'triangle', 0.06); tone(990, 990, 0.35, 'triangle', 0.05, 0.08); },
+  // old bolt-action rifle: sharp crack + low boom + echo off the walls
+  gunshot(when, vol, far) { if (!AC || muted || E.ff) return; vol = vol == null ? 1 : vol; const t = AC.currentTime + (when || 0);
+    const nb = noiseBuf(); const src = AC.createBufferSource(); src.buffer = nb; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(far ? 2200 : 5200, t); lp.frequency.exponentialRampToValueAtTime(380, t + 0.28);
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55 * vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.12 * vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    src.connect(lp); lp.connect(g); g.connect(master); g.connect(echo()); src.start(t, Math.random() * 0.4, 0.5);
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(og); og.connect(master); og.connect(echo()); o.start(t); o.stop(t + 0.35);
+    const hp = AC.createBufferSource(); hp.buffer = nb; const hf = AC.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 2500; const hg = AC.createGain(); hg.gain.setValueAtTime(0.32 * vol * (far ? 0.3 : 1), t); hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.025); hp.connect(hf); hf.connect(hg); hg.connect(master); hp.start(t, Math.random() * 0.4, 0.05);
+  },
+  volley(n, spread, vol) { if (E.ff) return; n = n || 8; for (let i = 0; i < n; i++) snd.gunshot(Math.random() * (spread || 0.22), (vol || 0.55) * (0.7 + Math.random() * 0.3)); },
+  clang() { tone(220, 210, 0.6, 'square', 0.05); tone(331, 320, 0.5, 'triangle', 0.06); noise(0.12, 1800, 2, 0.12); },
 };
+let NB = null, ECHO = null;
+// test helper: record a sound into a buffer (used to make listening samples)
+async function renderSfx(fn, secs) { const k = [AC, master, ECHO, NB, muted]; AC = new OfflineAudioContext(2, Math.ceil(44100 * secs), 44100); master = AC.createGain(); master.connect(AC.destination); ECHO = null; NB = null; muted = false;
+  try { fn(); return await AC.startRendering(); } finally { [AC, master, ECHO, NB, muted] = k; } }
+function noiseBuf() { if (NB) return NB; NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return NB; }
+function echo() { if (ECHO) return ECHO; const len = Math.floor(AC.sampleRate * 2.4), ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 3.4) * (i < AC.sampleRate * 0.06 ? 0.2 : 1); } }
+  const cv = AC.createConvolver(); cv.buffer = ir; const g = AC.createGain(); g.gain.value = 0.42; cv.connect(g); g.connect(master); ECHO = cv; return ECHO; }
 
 // ---------------- save ----------------
 function loadSave() { try { return Object.assign({ prologue: false, done: 0, muted: false, seen: {} }, JSON.parse(localStorage.getItem('roadToSwaraj') || '{}')); } catch (_) { return { prologue: false, done: 0, muted: false, seen: {} }; } }
@@ -303,6 +321,6 @@ function start(first) { screen = null; go(first); requestAnimationFrame(frame); 
 
 const E = { _pad: () => padButtons, get VW() { return VW; }, BW, VH, UW, UH, S, FONT, buf, bctx, ctx, held, hit, pressed, keys, run, killScripts, say, bars, fadeTo, banner, fx, text, button, pixBox, cornerButtons, fsAvailable, isFs, toggleFs, iconPlay, iconPause, iconSound,
   music, holdMusic, sfx, snd, setMute, get muted() { return muted; }, save, writeSave, go, start, setPad, get time() { return time; }, set timeScale(v) { timeScale = v; }, get timeScale() { return timeScale; },
-  bub, tick, ff: false, touchMode: false, paused: false, hover: null, fixedDt: 0, get screen() { return screen; } };
+  bub, tick, renderSfx, ff: false, touchMode: false, paused: false, hover: null, fixedDt: 0, get screen() { return screen; } };
 return E;
 })();

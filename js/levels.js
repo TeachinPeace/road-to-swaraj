@@ -23,23 +23,28 @@ class Guard {
   draw(b, cx) { drawPerson(b, this.kind, 0, 'walk', Math.floor(this.t * 6), this.x - cx, this.y, this.dir < 0); }
 }
 class Group {
-  constructor(x, people, o) { this.x = x; this.people = people; Object.assign(this, { cover: null, work: false, line: 'We are with you, Bapu!', value: 14 }, o || {}); this.leaveDir = -1; this.st = 'hide'; this.t = 0; }
+  constructor(x, people, o) { this.x = x; this.people = people; this.leaveDir = -1; Object.assign(this, { cover: null, work: false, line: 'We are with you, Bapu!', value: 14, y: GY }, o || {}); this.st = 'hide'; this.t = 0; }
   near(st) { return this.st === 'hide' && Math.abs(st.p.x - this.x) < 58 && Math.abs(st.p.y - GY) < 40; }
   call(st) { if (this.st !== 'pending') return; this.st = 'cheer'; this.t = 0; E.sfx('good', 0.5); st.addMeter(this.value, this.x, GY - 40); st.called++;
-    const lead = this.people[0]; E.say(() => ({ x: this.x + lead.dx, y: GY - 36 }), this.line, { auto: 1.5, voice: lead.kind.includes('woman') ? 400 : 330 }); }
-  update(st, dt) { this.t += dt; if (this.st === 'cheer' && this.t > 1.2) { this.st = 'leave'; this.t = 0; } if (this.st === 'leave' && this.t > 1.7) this.st = 'gone'; }
+    const lead = this.people[0]; E.say(() => ({ x: this.x + lead.dx, y: this.y - 36 }), this.line, { auto: 1.5, voice: lead.kind.includes('woman') ? 400 : 330 }); }
+  update(st, dt) { this.t += dt; if (this.st === 'cheer' && this.t > 1.2) { this.st = 'leave'; this.t = 0; } if (this.st === 'leave' && this.t > (this.door != null ? 3.4 : 1.7)) this.st = 'gone'; }
   draw(b, cx) {
     if (this.st === 'gone') return;
     this.people.forEach((pp, i) => {
       let x = this.x + pp.dx, pose = 'cower', fi = 0, flip = !!pp.flip, a = 1;
       if (this.work) { pose = 'stand'; flip = pp.flip; }
       if (this.st === 'cheer') { pose = 'cheer'; fi = Math.floor(this.t * 4 + i); flip = false; }
-      if (this.st === 'leave') { pose = 'walk'; fi = Math.floor(this.t * 7 + i); x += this.leaveDir * this.t * 42; flip = this.leaveDir < 0; a = Math.max(0, 1 - Math.max(0, this.t - 0.5) / 1.1); }
-      const yy = GY + (this.work && this.st === 'hide' ? Math.round(Math.sin(E.time * 4 + i) * 0.5) : 0);
+      let yy = this.y + (this.work && this.st === 'hide' ? Math.round(Math.sin(E.time * 4 + i) * 0.5) : 0);
+      if (this.st === 'leave' && this.door != null) { // go inside, come down the stairs and out of the door
+        const t = this.t - i * 0.25; pose = 'walk'; fi = Math.floor(this.t * 7 + i);
+        if (t < 0.8) { flip = false; x += Math.max(0, t) * 8; a = 1 - Math.max(0, t) / 0.8; }
+        else if (t < 1.4) a = 0;
+        else { yy = GY; x = this.door - Math.max(0, t - 1.4) * 40 + i * 4; flip = true; a = Math.min(1, (t - 1.4) * 3) * Math.max(0, 1 - Math.max(0, t - 2.6) / 0.6); }
+      } else if (this.st === 'leave') { pose = 'walk'; fi = Math.floor(this.t * 7 + i); x += this.leaveDir * this.t * 42; flip = this.leaveDir < 0; a = Math.max(0, 1 - Math.max(0, this.t - 0.5) / 1.1); }
       drawPerson(b, pp.kind, pp.v, pose, fi, x - cx, yy, flip, a);
     });
   }
-  front(b, cx) { if (this.cover && this.st !== 'leave' && this.st !== 'gone') b.drawImage(this.cover, Math.round(this.x - this.cover.width / 2 - cx), GY - this.cover.height + 1); }
+  front(b, cx) { if (this.cover && this.st !== 'leave' && this.st !== 'gone') b.drawImage(this.cover, Math.round(this.x - this.cover.width / 2 - cx), GY - this.cover.height + 1); if (this.rail) ART2.drawRailing(b, this.rail.x, this.rail.w, cx); }
 }
 class Police {
   // Stand firm needs skill: random wait -> lathi goes up -> a brief moment at the top ("!" + glint) -> straight down.
@@ -175,7 +180,7 @@ class Stage {
     if (!STAGE_ART[d.id]) STAGE_ART[d.id] = d.build();
     this.art = STAGE_ART[d.id]; this.W = d.W; this.solids = d.solids();
     this.camX = E.S.M; this.camY = 0; this.actors = []; this.parts = []; this.pops = []; this.meter = 0; this.meterShow = 0; this.called = 0; this.sacks = 0;
-    this.hint = null; this.placeT = 0; this.result = null; this.controls = false; this.glow = null; this.flyLathi = null; this.prevJump = false; this.runT = 0;
+    this.hint = null; this.placeT = 0; this.scene = null; this.caption = ''; this.capA = 0; this.worldCam = null; this.result = null; this.controls = false; this.glow = null; this.flyLathi = null; this.prevJump = false; this.runT = 0;
     this.p = { x: d.startX || -14, y: GY, py: GY, vx: 0, vy: 0, on: true, ground: null, face: 1, coy: 0, buf: 0, hold: 0, t: 0, state: 'lock', frame: 'stand', hurt: 0, blink: 0, safe: { x: 40, y: GY }, auto: null, alpha: 1 };
     this.ents = d.entities(this);
     this.groups = this.ents.filter(e => e instanceof Group);
@@ -199,6 +204,11 @@ class Stage {
   cutDone() { this.inCut = false; E.ff = false; }
   skipCut() { E.ff = true; }
   showControls() { this.controls = true; this.controlsT = 0; }
+  // ---- story scenes on their own backdrop (council hall, jail, Jallianwala ...)
+  setScene(o) { if (o && !this.scene) this.worldCam = this.camX; this.scene = o ? Object.assign({ actors: [], props: [], front: [], smoke: [], sepia: 0, sep: 0, t: 0 }, o) : null; if (o) { const M = E.S.M; this.camX = o.cam != null ? o.cam : Math.max(M, (o.bg.width - 320) / 2); } else if (this.worldCam != null) { this.camX = this.worldCam; } this.caption = ''; return this.scene; }
+  sActor(o) { const a = new Actor(o); this.scene.actors.push(a); return a; }
+  scenePan(x1, dur) { const sc = this.scene; sc.pan = { x0: this.camX, x1, t: 0, dur }; return () => !sc.pan; }
+  setCaption(t) { this.caption = t || ''; }
   // ---- stand firm (every policeman can also be jumped over)
   firstFirmHint() {
     const sv = E.save; sv.seen = sv.seen || {}; if (sv.seen.firmHint) return; sv.seen.firmHint = true; E.writeSave();
@@ -260,13 +270,21 @@ class Stage {
       else if (p.frame !== 'call' || this.callT <= 0) p.frame = p.frameHold || 'stand';
     }
     if (this.callT > 0) { this.callT -= dt; if (this.callT <= 0 && p.frame === 'call') p.frame = 'stand'; }
+    if (p.state === 'wrapped') { p.vx = 0; if (!p.on) { p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); } }
     for (const e of this.ents) e.update(this, dt);
     for (const a of this.actors) a.update(dt);
+    this.capA = this.caption ? Math.min(1, this.capA + dt * 1.5) : Math.max(0, this.capA - dt * 3);
+    if (this.scene) { const sc = this.scene; sc.t += dt; for (const a of sc.actors) a.update(dt); if (sc.update) sc.update(dt, sc);
+      sc.sep += Math.sign(sc.sepia - sc.sep) * Math.min(Math.abs(sc.sepia - sc.sep), dt * 0.6);
+      if (sc.pan) { const q = sc.pan; q.t += dt; const k = Math.min(1, q.t / q.dur), e = k * k * (3 - 2 * k); this.camX = q.x0 + (q.x1 - q.x0) * e; if (k >= 1) sc.pan = null; }
+      const M = E.S.M; this.camX = Math.max(M, Math.min(sc.bg.width - 320 - M, this.camX)); }
     // camera
+    else {
     // camX = left edge of the middle 320 px; on long phones E.S.M extra px show on each side
     const M = E.S.M, clampC = v => Math.max(M, Math.min(this.W - 320 - M, v));
     const tx = clampC(p.x - 112 + (p.face > 0 ? 0 : -40));
     if (this.camLock == null) this.camX += (tx - this.camX) * Math.min(1, dt * 5); else this.camX += (clampC(this.camLock) - this.camX) * Math.min(1, dt * 3);
+    }
     // particles
     for (const q of this.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; } this.parts = this.parts.filter(q => q.t < q.life);
     for (const q of this.pops) q.t += dt; this.pops = this.pops.filter(q => q.t < 1.4);
@@ -276,7 +294,7 @@ class Stage {
     this.meterShow += (this.meter - this.meterShow) * Math.min(1, dt * 4);
     // pad
     const near = this.groups.some(g => g.near(this));
-    const np = this.nearPolice(); E.setPad(p.state === 'play' || p.state === 'kneel' || p.state === 'firming' ? { firm: !!d.firm, call: true, callLit: near && p.state === 'play', firmLit: !!(np && np.st === 'window') } : null);
+    const np = this.nearPolice(); E.setPad(p.state === 'play' || p.state === 'kneel' || p.state === 'firming' || p.state === 'wrapped' ? { firm: !!d.firm, call: true, callLit: near && p.state === 'play', firmLit: !!(np && np.st === 'window') } : null);
     // stage hooks
     if (d.tick) d.tick(this, dt);
     if (p.state === 'play' && !this.ending && p.x > d.endX && d.cleared(this)) { this.ending = true; this.lock(); E.run(d.closing(this)); }
@@ -319,6 +337,7 @@ class Stage {
   pausedUpdate() { if (E.pressed.pause) this.resume(); }
   // ---- drawing
   draw(b) {
+    if (this.scene) { this.drawScene(b); return; }
     const cx = Math.round(this.camX - E.S.M), A = this.art; // cx = world x at the left screen edge
     for (const L of A.layers) { const off = ((Math.floor(cx * L.f) % L.c.width) + L.c.width) % L.c.width; for (let x = -off; x < E.VW; x += L.c.width) b.drawImage(L.c, x, L.y || 0); }
     b.drawImage(A.decor, -cx, 0);
@@ -336,15 +355,29 @@ class Stage {
     for (const q of this.parts) { b.globalAlpha = Math.max(0, 1 - q.t / q.life); b.fillStyle = q.c; b.fillRect(Math.round(q.x - cx), Math.round(q.y), q.s, q.s); } b.globalAlpha = 1;
     if (this.def.drawFront) this.def.drawFront(this, b, cx);
   }
+  drawScene(b) {
+    const sc = this.scene, cx = Math.round(this.camX - E.S.M);
+    b.drawImage(sc.bg, -cx, 0);
+    if (sc.under) sc.under(b, cx, sc);
+    for (const p of sc.props) if (!p.hide) b.drawImage(p.img, Math.round(p.x - cx), Math.round(p.y));
+    const list = sc.actors.slice().sort((a, c) => (a.z || a.y) - (c.z || c.y));
+    for (const a of list) a.draw(b, cx);
+    for (const p of sc.front) if (!p.hide) b.drawImage(p.img, Math.round(p.x - cx), Math.round(p.y));
+    if (sc.over) sc.over(b, cx, sc);
+    if (sc.sep > 0.01) sepia(b, sc.sep);
+  }
   ui(c) {
     const d = this.def;
-    if (!this.controls && !this.inCut && E.fx.bars < 0.02) {
+    if (d.uiWorld && !this.scene) d.uiWorld(this, c);
+    if (this.scene && this.scene.ui) this.scene.ui(c, this);
+    if (!this.controls && !this.inCut && !this.scene && E.fx.bars < 0.02) {
       // crowd meter
       c.save(); c.translate(E.S.UX0, 0);
       E.pixBox(c, 18, 16, 360, 70, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6);
       drawCrowdIcon(c, 54, 52);
       c.fillStyle = '#1b1512'; c.fillRect(96, 38, 262, 28); c.fillStyle = '#e08a2c'; c.fillRect(100, 42, 254 * this.meterShow / 100, 20); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(100, 42, 254 * this.meterShow / 100, 6);
       E.text(c, 'Crowd', 102, 27, 20, '#f3e6c8', 'left', 700);
+      if (d.counter) { E.pixBox(c, 18, 94, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); d.counter.icon(c, 30, 100); E.text(c, d.counter.text(this), 84, 123, 26, '#f3e6c8', 'left', 700); }
       if (d.sackTotal) { E.pixBox(c, 18, 94, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); c.imageSmoothingEnabled = false; c.drawImage(SACK, 32, 100, 42, 39); c.imageSmoothingEnabled = true; E.text(c, `Sacks saved  ${this.sacks} / ${d.sackTotal}`, 84, 123, 26, '#f3e6c8', 'left', 700); }
       c.restore();
       if (this.placeT > 0) { c.globalAlpha = Math.min(1, this.placeT); c.font = `700 30px ${E.FONT}`; const w = c.measureText(d.place).width + 60; E.pixBox(c, 640 - w / 2, 18, w, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); E.text(c, d.place, 640, 48, 30, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
@@ -358,6 +391,8 @@ class Stage {
   }
   ui2(c) {
     // mute + full screen are always on top (also over the black movie bars); pause only while playing
+    if (this.capA > 0 && this.caption) { c.globalAlpha = this.capA; c.font = `600 30px ${E.FONT}`; const lines = this.caption.split('\n'); const w = Math.min(1220, Math.max(...lines.map(l => c.measureText(l).width)) + 60), h = 22 + lines.length * 38, y = 172;
+      E.pixBox(c, 640 - w / 2, y, w, h, 'rgba(24,18,14,0.88)', 'rgba(0,0,0,0)', 6); lines.forEach((l, i) => E.text(c, l, 640, y + 30 + i * 38, 30, '#f3e6c8', 'center', 600)); c.globalAlpha = 1; }
     const canPause = !this.controls && !this.inCut && E.fx.bars < 0.02 && !this.result;
     E.cornerButtons(c, canPause ? { pause: () => { if (!E.paused) this.pause(); } } : null);
     if (this.inCut && this.seen && !E.ff && !this.result) E.button(c, 'skip', E.S.UX1 - 190, 96, 170, 60, 'Skip ▶▶', () => this.skipCut(), { fill: '#3a3f44', size: 26 });
@@ -410,23 +445,31 @@ function drawControls(c, d) {
   E.text(c, E.touchMode ? 'Tap to start' : 'Press any key to start', 640, 555, 30, '#c9772f', 'center', 700);
 }
 function drawResult(c, st) {
-  const d = st.def, last = st.idx === 2;
+  const d = st.def, lv = d.levelEnd, next = STAGES[st.idx + 1];
   c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-500, -500, 2400, 1800);
-  E.pixBox(c, 640 - 330, 120, 660, 470, '#f6efdc', '#2e2018', 6);
-  E.text(c, last ? 'Level 1 complete!' : d.name + ' complete!', 640, 185, 50, '#2e2018', 'center', 800);
-  E.text(c, last ? 'First Satyagrahas: Champaran, Kheda and Ahmedabad' : d.place, 640, 238, 26, '#6b5a4a', 'center', 600);
-  E.text(c, 'Crowd', 640, 300, 26, '#2e2018', 'center', 700);
-  c.fillStyle = '#2e2018'; c.fillRect(400, 322, 480, 40); c.fillStyle = '#e08a2c'; c.fillRect(406, 328, 468 * st.meter / 100, 28);
-  E.text(c, Math.round(st.meter) + '%', 640, 342, 26, '#fff', 'center', 800);
-  E.text(c, `Supporters: ${SHOP.supporters()}` + (st.result.better ? '  (new best!)' : ''), 640, 386, 26, '#6b5a4a', 'center', 700);
-  if (st.result.fresh.length) { E.pixBox(c, 640 - 300, 600, 600, 60, '#fff4c8', '#2e2018', 5); E.text(c, 'New in the shop: ' + st.result.fresh.join(', '), 640, 632, 26, '#2e2018', 'center', 700); }
-  if (last) { E.text(c, 'Level 2 · Rowlatt Satyagraha is coming soon.', 640, 425, 26, '#2e2018', 'center', 600);
-    E.button(c, 'home', 640 - 150, 475, 300, 84, 'Home', () => E.go(Title), { size: 36 }); }
-  else { E.button(c, 'next', 640 + 100, 465, 210, 90, 'Next ▶', () => E.go(makeStage(st.idx + 1)), { size: 38 });
-    E.button(c, 'again', 640 - 110, 465, 200, 90, 'Play again', () => E.go(makeStage(st.idx)), { fill: '#6b5a4a', size: 30 });
-    E.button(c, 'home', 640 - 310, 465, 190, 90, 'Home', () => E.go(Title), { fill: '#3a3f44', size: 32 }); }
-  if (!last && E.pressed.ok && !E.pressed.tap && st.result.t > 0.6) E.go(makeStage(st.idx + 1));
+  E.pixBox(c, 640 - 330, 110, 660, 490, '#f6efdc', '#2e2018', 6);
+  E.text(c, lv ? lv.title : d.name + ' complete!', 640, 172, 50, '#2e2018', 'center', 800);
+  E.text(c, lv ? lv.sub : d.place, 640, 224, 26, '#6b5a4a', 'center', 600);
+  E.text(c, 'Crowd', 640, 278, 26, '#2e2018', 'center', 700);
+  c.fillStyle = '#2e2018'; c.fillRect(400, 298, 480, 40); c.fillStyle = '#e08a2c'; c.fillRect(406, 304, 468 * st.meter / 100, 28);
+  E.text(c, Math.round(st.meter) + '%', 640, 318, 26, '#fff', 'center', 800);
+  E.text(c, `Supporters: ${SHOP.supporters()}` + (st.result.better ? '  (new best!)' : ''), 640, 360, 26, '#6b5a4a', 'center', 700);
+  let y = 398; if (d.resultLine) { E.text(c, d.resultLine(st), 640, y, 26, '#2e2018', 'center', 700); y += 36; }
+  if (!next) E.text(c, 'Level 3 · Khilafat & Non-Cooperation is coming soon.', 640, y, 24, '#2e2018', 'center', 600);
+  const by = 490;
+  if (st.result.fresh.length) { E.pixBox(c, 640 - 320, 612, 640, 60, '#fff4c8', '#2e2018', 5); E.text(c, 'New in the shop: ' + st.result.fresh.join(', '), 640, 644, 26, '#2e2018', 'center', 700); }
+  if (next) { E.button(c, 'next', 640 + 100, by, 210, 90, 'Next ▶', () => E.go(makeStage(st.idx + 1)), { size: 38 }); }
+  E.button(c, 'again', next ? 640 - 110 : 640 - 100, by, 200, 90, 'Play again', () => E.go(makeStage(st.idx)), { fill: '#6b5a4a', size: 30 });
+  E.button(c, 'home', next ? 640 - 310 : 640 + 120, by, 190, 90, 'Home', () => E.go(Title), { fill: next ? '#3a3f44' : '#c9772f', size: 32 });
+  if (next && E.pressed.ok && !E.pressed.tap && st.result.t > 0.6) E.go(makeStage(st.idx + 1));
   st.result.t += 1 / 60;
+}
+// sepia for serious story scenes (k = 0..1)
+function sepia(b, k) {
+  const W = E.VW, im = b.getImageData(0, 0, W, 180), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], bl = d[i + 2]; const l = r * 0.3 + g * 0.59 + bl * 0.11;
+    d[i] = r + ((l * 1.07 + 18) - r) * k; d[i + 1] = g + ((l * 0.9 + 6) - g) * k; d[i + 2] = bl + ((l * 0.68 - 8) - bl) * k; }
+  b.putImageData(im, 0, 0);
 }
 
 // ---------------- stage builders ----------------
@@ -555,7 +598,7 @@ const STAGES = [
 },
 // ================= AHMEDABAD =================
 {
-  id: 'ahmedabad', name: 'Ahmedabad', place: 'Ahmedabad · 1918', W: 2500, endX: 2300, firm: { wait: [0.3, 1.4], up: 0.42, win: 0.33, upFast: 0.26, winFast: 0.3, fake: 0.45 }, firmValue: 9, startX: -14, callLine: 'Come, friends! Let us go to the gate.',
+  id: 'ahmedabad', name: 'Ahmedabad', place: 'Ahmedabad · 1918', levelEnd: { title: 'Level 1 complete!', sub: 'First Satyagrahas: Champaran, Kheda and Ahmedabad' }, W: 2500, endX: 2300, firm: { wait: [0.3, 1.4], up: 0.42, win: 0.33, upFast: 0.26, winFast: 0.3, fake: 0.45 }, firmValue: 9, startX: -14, callLine: 'Come, friends! Let us go to the gate.',
   segs: [[0, 400], [444, 436], [980, 520], [1560, 940]],
   machines: [[250, 40, 24], [760, 40, 24], [1100, 44, 26], [1350, 40, 24], [1720, 44, 26], [2000, 40, 24]],
   solids() {
