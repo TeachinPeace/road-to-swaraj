@@ -64,7 +64,7 @@ const TOWNS = {
   counter: { icon(c, x, y) { c.fillStyle = '#2e2018'; c.fillRect(x, y, 42, 38); c.fillStyle = '#e9e2d2'; c.fillRect(x + 4, y + 4, 34, 30); c.fillStyle = '#a8634a'; c.fillRect(x + 8, y + 10, 26, 3); c.fillRect(x + 8, y + 18, 26, 3); c.fillRect(x + 8, y + 26, 18, 3); },
     text: st => st.p.x < 600 ? `Students out  ${st.students} / 20` : st.p.x < 1060 ? `Lawyers out  ${st.lawyers} / 6` : `Bundles  ${st.delivered} / 8` },
   resultLine: st => `Students ${st.students}/20 · Lawyers ${st.lawyers}/6 · Cloth ${st.delivered}/8`,
-  signs: [{ x: 310, y: 21, text: 'GOVERNMENT HIGH SCHOOL', size: 24, col: '#f3ead2' }, { x: 780, y: 30, text: 'DISTRICT COURT', size: 26, col: '#f3ead2' }, { x: 496, y: 114, text: 'SCHOOL', size: 17, col: '#f3ead2' },
+  signs: [{ x: 310, y: 21, text: 'GOVERNMENT HIGH SCHOOL', size: 19, col: '#f3ead2' }, { x: 780, y: 30, text: 'DISTRICT COURT', size: 26, col: '#f3ead2' }, { x: 496, y: 114, text: 'SCHOOL', size: 17, col: '#f3ead2' },
     ...[1110, 1200, 1300, 1430, 1520, 1610, 1740, 1830].map((x, i) => ({ x: x + 19, y: 109.5, text: i % 2 ? 'FOREIGN CLOTH' : 'MANCHESTER CLOTH', size: 12, col: '#f3ead2', show: st => st.shops[i].st === 'stock' && !st.shops[i].board }))],
   solids() { return [{ x: 0, y: GY, w: TW, h: 40 }, { x: 154, y: 98, w: 312, h: 4, oneWay: true }, { x: 130, y: 134, w: 14, h: 4, oneWay: true }, { x: 144, y: 118, w: 12, h: 4, oneWay: true },
     { x: 696, y: 100, w: 168, h: 4, oneWay: true },

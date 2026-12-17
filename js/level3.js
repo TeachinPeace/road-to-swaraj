@@ -248,7 +248,7 @@ const UNITY = {
   resultLine: st => `Puzzles solved: ${st.solved.size} / 13`,
   controlRows: touch => touch ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump (hold for higher)'], ['⇄', 'Switch: Gandhiji / Shaukat Ali'], ['Talk', 'Use, call together, throw Gandhiji']]
     : [['←  →', 'Move'], ['Space', 'Jump  (↑ climbs ladders)'], ['X', 'Switch: Gandhiji / Shaukat Ali'], ['C', 'Use things · call together'], ['C', 'Side by side: Shaukat Ali throws Gandhiji']],
-  signs: [{ x: 125, y: 96.5, text: 'RAILWAY STATION', size: 22, col: '#f3ead2' }, { x: 2924, y: 82.5, text: 'GODOWN', size: 18 }],
+  signs: [{ x: 125, y: 100.5, text: 'RAILWAY STATION', size: 22, col: '#f3ead2' }, { x: 2924, y: 82.5, text: 'GODOWN', size: 18 }],
   solids() { return [{ x: 0, y: GY, w: UW3, h: 40 },
     { x: 330, y: 76, w: 18, h: 30 }, // wall lintel over gate 1
     { x: 640, y: 80, w: 150, h: 70 }, // raised platform (puzzle 2)

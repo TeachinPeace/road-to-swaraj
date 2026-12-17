@@ -197,7 +197,7 @@ class Stage {
   play() { this.p.state = 'play'; this.p.frame = 'stand'; this.placeT = 4.5; }
   lock() { const p = this.p; p.state = 'lock'; p.vx = 0; p.auto = null; }
   addMeter(v, x, y) { this.meter = Math.max(0, Math.min(100, this.meter + v)); if (x != null) this.pop((v > 0 ? '+' : '') + v + ' crowd', x, y); }
-  pop(text, x, y) { this.pops.push({ text, x, y, t: 0 }); }
+  pop(text, x, y) { this.pops.push({ text, x, y: Math.max(y, 46), t: 0 }); }
   showHint(text, dur) { this.hint = { text, t: dur || 4 }; }
   cutStart() { this.inCut = true; }
   policeWalkOff() { for (const e of this.ents) if (e instanceof Police) e.walkOff(); }

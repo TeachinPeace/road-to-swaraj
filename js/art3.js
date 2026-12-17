@@ -253,7 +253,7 @@ function awadhArt(W) { const g = pg(W, VH); setSeed(61);
   peepal(g, 180);
   ART.haystack(g, 330, 50, 34);
   // houses: 1 (x 380..470, top 92), 2 (900..990, 86), 3 (1420..1520, 88), 4 (2000..2100, 80), 5 haveli (2620..2800, 64)
-  mudHouse(g, 380, 90, 92); mudHouse(g, 900, 90, 86); mudHouse(g, 1420, 100, 88, true); mudHouse(g, 2000, 100, 80); haveli(g, 2620, 180, 64);
+  mudHouse(g, 376, 98, 84); mudHouse(g, 896, 98, 86); mudHouse(g, 1416, 108, 88, true); mudHouse(g, 1996, 108, 80); haveli(g, 2616, 188, 64);
   ART.hut(g, 560, GY, 60, 46, ART.HUT_PAL); ART.hut(g, 1140, GY, 64, 48, ART.HUT_PAL); ART.hut(g, 1700, GY, 70, 52, ART.HUT_PAL); ART.hut(g, 2300, GY, 60, 46, ART.HUT_PAL);
   ART.well(g, 1260); ART.charpai(g, 640, 26); ART.charpai(g, 2420, 26);
   ART.paintGround(g, [{ x: 0, w: W }], 'village', W);

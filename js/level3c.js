@@ -219,7 +219,7 @@ const GUDEM = {
   resultLine: st => `Police stations: ${st.stations} / 3   ·   Police stopped: ${st.copsDown || 0}`,
   controlRows: touch => touch ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump · let go of a vine'], ['Bow', 'Shoot an arrow'], ['Talk', 'Pull down the flag · call people']]
     : [['←  →', 'Move'], ['Space', 'Jump · let go of a vine'], ['S', 'Shoot an arrow'], ['C', 'Pull down the flag · call people']],
-  signs: [[480, 'FOREST CLOSED'], [1604, 'FOREST CLOSED'], [2704, 'FOREST CLOSED']].map(([x, t]) => ({ x, y: 86, text: t, size: 13, col: '#2e2018' })).concat([[1115, 89], [2320, 83], [3490, 77]].map(([x, y]) => ({ x, y: y + 3, text: 'POLICE STATION', size: 13 }))),
+  signs: [[479, 72], [1603, 64], [2703, 66]].map(([x, top]) => ({ x, y: top + 15.5, text: 'FOREST CLOSED', size: 15, col: '#2e2018' })).concat([[1115, 82], [2320, 76], [3490, 70]].map(([x, y]) => ({ x, y: y + 10, text: 'POLICE STATION', size: 14 }))),
   solids() { const s = []; let x = 0; for (const [a, b] of GD_GAPS) { s.push({ x, y: GY, w: a - x, h: 40 }); x = b; } s.push({ x, y: GY, w: GDW - x, h: 40 });
     s.push({ x: 446, y: 126, w: 28, h: 24, cover: true }, { x: 474, y: 72, w: 10, h: 78 }, // rock + fence 1
       { x: 800, y: 130, w: 20, h: 20, cover: true }, { x: 1033, y: 124, w: 26, h: 26 }, { x: 1060, y: 82, w: 110, h: 68 }, // rock, station 1
@@ -312,7 +312,7 @@ L3S.closedFence = () => { if (L3S._.cfence) return L3S._.cfence; const c = docum
 const ASW = 3400;
 const AS = {
   rows: [[110, 430], [520, 920], [1260, 1800], [1900, 2470], [2690, 2935]],
-  fences: [[480, 30], [960, 40], [1200, 52], [1860, 64], [2660, 76]],
+  fences: [[480, 30], [960, 40], [1236, 52], [1860, 64], [2660, 76]],
   gate: 3000,
 };
 class GardenGuard { // walks a row (or stands on a watch tower) looking one way: a faint view cone
@@ -348,11 +348,11 @@ const ASSAM = {
   resultLine: st => `Fences crossed: ${st.cp} / 5   ·   Workers who left with you: ${st.called * 3}`,
   controlRows: touch => touch ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump (hold for higher)'], ['Hide (hold)', 'Hide in the tea bushes'], ['Talk', 'Call other workers']]
     : [['←  →', 'Move'], ['Space', 'Jump  (hold for higher)'], ['↓ or S (hold)', 'Hide in the tea bushes'], ['C', 'Call other workers']],
-  signs: [{ x: 3036, y: 41, text: 'NO LEAVING WITHOUT PERMISSION', size: 15, col: '#f3ead2' }],
+  signs: [{ x: 3036, y: 41, text: 'NO LEAVING WITHOUT PERMISSION', size: 18, col: '#f3ead2' }],
   solids() { const s = [{ x: 0, y: GY, w: ASW, h: 40 }];
     for (const [x, h] of AS.fences) s.push({ x, y: GY - h, w: 6, h });
     s.push({ x: 990, y: 128, w: 22, h: 22 }, { x: 1014, y: 104, w: 132, h: 4, oneWay: true }, // crates + shed 1 roof
-      { x: 1168, y: 124, w: 22, h: 26 }, // crates before fence 3
+      { x: 1210, y: 124, w: 22, h: 26 }, // crates before fence 3
       { x: 1818, y: 124, w: 24, h: 26 }, { x: 1836, y: 104, w: 16, h: 46 }, // crate stack before fence 4
       { x: 2480, y: 100, w: 124, h: 4, oneWay: true }, { x: 2452, y: 126, w: 22, h: 24 }, // shed 2
       { x: 2606, y: 124, w: 24, h: 26 }, { x: 2630, y: 98, w: 20, h: 52 }, // crates before fence 5
@@ -361,21 +361,21 @@ const ASSAM = {
     return s; },
   build() { const W = this.W; const decor = ART3.assamArt(W); const pg = ART.pg(W, 180);
     for (const [a, b] of AS.rows) ART3.teaRow(pg, a, b - a, GY - 24);
-    ART3.shed(pg, 1014, 132, 104); ART3.shed(pg, 2480, 124, 100);
+    ART3.shed(pg, 1014, 132, 112); ART3.shed(pg, 2480, 124, 108);
     ART3.watchTower(pg, 840, 96); ART3.watchTower(pg, 2100, 92); ART3.watchTower(pg, 2860, 96);
     ART3.ground(pg, 0, W, ['#6a6a3a', '#7a7a46', '#8a8a52'], ['#5a4632', '#6a5440', '#7a644e', '#8a745c']);
     const top = pg.done(), g = decor.getContext('2d'); g.drawImage(top, 0, 0);
     // fences, crates, gate
     for (const [x, h] of AS.fences) { g.fillStyle = '#2e2018'; g.fillRect(x, GY - h, 6, h); g.fillStyle = '#7a5a34'; g.fillRect(x + 1, GY - h + 1, 4, h - 1); for (let y = GY - h + 4; y < GY; y += 10) { g.fillStyle = '#5a4026'; g.fillRect(x - 10, y, 26, 2); } g.fillStyle = '#6a6a70'; for (let i = -12; i < 18; i += 3) g.fillRect(x + i, GY - h + 2, 1, 1); }
-    for (const [x, y, w, h] of [[990, 128, 22, 22], [1168, 124, 22, 26], [1818, 124, 24, 26], [1836, 104, 16, 20], [2452, 126, 22, 24], [2606, 124, 24, 26], [2630, 98, 20, 26], [2630, 124, 20, 26], [2950, 122, 26, 28], [2976, 96, 24, 27], [2976, 123, 24, 27], [1836, 124, 16, 26]]) { g.fillStyle = '#2e2018'; g.fillRect(x, y, w, h); g.fillStyle = '#b08a5a'; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.fillStyle = '#8a6a40'; g.fillRect(x + 1, y + Math.floor(h / 2), w - 2, 1); g.fillStyle = '#3a2e26'; g.fillRect(x + 4, y + 4, Math.min(10, w - 8), 2); }
+    for (const [x, y, w, h] of [[990, 128, 22, 22], [1210, 124, 22, 26], [1818, 124, 24, 26], [1836, 104, 16, 20], [2452, 126, 22, 24], [2606, 124, 24, 26], [2630, 98, 20, 26], [2630, 124, 20, 26], [2950, 122, 26, 28], [2976, 96, 24, 27], [2976, 123, 24, 27], [1836, 124, 16, 26]]) { g.fillStyle = '#2e2018'; g.fillRect(x, y, w, h); g.fillStyle = '#b08a5a'; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.fillStyle = '#8a6a40'; g.fillRect(x + 1, y + Math.floor(h / 2), w - 2, 1); g.fillStyle = '#3a2e26'; g.fillRect(x + 4, y + 4, Math.min(10, w - 8), 2); }
     const t2 = ART.pg(W, 180); ART.tree(t2, 2930, GY, 112, ART.TREE_PAL); g.drawImage(t2.done(), 0, 0);
     g.fillStyle = '#2e2018'; g.fillRect(AS.gate - 1, 36, 78, 114); g.fillStyle = '#5a5a62'; g.fillRect(AS.gate, 37, 76, 113); for (let x = AS.gate + 8; x < AS.gate + 70; x += 6) { g.fillStyle = '#3a3a42'; g.fillRect(x, 46, 2, 104); } g.fillStyle = '#3a4a6a'; g.fillRect(AS.gate - 4, 34, 84, 12); g.fillStyle = '#6a6a72'; g.fillRect(AS.gate - 4, 34, 84, 1);
     return { layers: layerSet([[ART.skyLayer(['#b7cbd2', '#c3d3d4', '#cfdbd2', '#dde2d0', '#e8e6d2'], [[70, 22, 30], [250, 16, 38]]), 0], [ART3.teaHills(640), 0.18]]), decor };
   },
   entities(st) {
     st.cp = 0; st.check = { x: 40 }; st.hidden = false;
-    st.guards = [new GardenGuard({ x1: 330, x2: 430 }), new GardenGuard({ x1: 640, x2: 780, speed: 20 }), new GardenGuard({ x: 840, tower: 96, dir: -1 }), new GardenGuard({ x1: 1080, x2: 1140, speed: 16 }),
-      new GardenGuard({ x1: 1330, x2: 1780, rider: true, dir: -1 }), new GardenGuard({ x: 2100, tower: 92, dir: 1 }), new GardenGuard({ x1: 2250, x2: 2400, speed: 20 }), new GardenGuard({ x1: 2790, x2: 2880, speed: 18 }), new GardenGuard({ x: 2860, tower: 96, dir: -1 })];
+    st.guards = [new GardenGuard({ x1: 330, x2: 430 }), new GardenGuard({ x1: 640, x2: 780, speed: 20 }), new GardenGuard({ x: 840, tower: 96, dir: -1 }), new GardenGuard({ x1: 1060, x2: 1120, speed: 16 }),
+      new GardenGuard({ x1: 1365, x2: 1780, rider: true, dir: -1 }), new GardenGuard({ x: 2100, tower: 92, dir: 1 }), new GardenGuard({ x1: 2250, x2: 2400, speed: 20 }), new GardenGuard({ x1: 2790, x2: 2880, speed: 18 }), new GardenGuard({ x: 2860, tower: 96, dir: -1 })];
     const P2 = (kind, v, dx, flip) => ({ kind, v, dx, flip });
     const grp = (x, line) => new Group(x, [P2('teawoman', 1, -12, true), P2('teaman', 0, 2, true), P2('teawoman', 3, 16, true)], { cover: BUSHC, value: 13, line, leaveDir: -1 });
     return [...st.guards, grp(240, 'Gandhi Raj is coming! We will get land in our villages!'), grp(700, 'We are coming too!'), grp(1520, 'Take us home!'), grp(2310, 'No more work in this garden!')];
@@ -421,11 +421,11 @@ const ASSAM = {
     yield E.fadeTo(0, 1.0); ws.forEach((a, i) => a.walkTo(150 - i * 16, 40)); yield 3.2; for (const a of ws) a.pose = 'sad';
     st.setCaption('They never reached home. There was a railway strike...'); yield 3.4; st.setCaption('');
     yield E.fadeTo(1, 0.9);
-    st.setScene({ bg: L3S.ghat() }); const sm = { img: L3S.steamer(), x: 196, y: 98 }; st.scene.props.push(sm);
-    const ws2 = [0, 1, 2, 3, 4].map(i => st.sActor({ kind: i % 2 ? 'teaman' : 'teawoman', v: i, x: 30 + i * 18 }));
+    st.setScene({ bg: L3S.ghat(), cam: 20 }); const sm = { img: L3S.steamer(), x: 196, y: 98 }; st.scene.props.push(sm);
+    const ws2 = [0, 1, 2, 3, 4].map(i => st.sActor({ kind: i % 2 ? 'teaman' : 'teawoman', v: i, x: 40 + i * 16 }));
     yield E.fadeTo(0, 1.0); st.setCaption('...and a steamer strike. They were stranded.'); yield 3.2; st.setCaption('');
     st.scene.sepia = 1;
-    const cops = [0, 1, 0].map((v, i) => st.sActor({ kind: 'police', v, x: -30 - i * 18 })); cops.forEach((a, i) => a.walkTo(16 + i * 2 - i * 14, 36)); for (const a of ws2) a.pose = 'cower';
+    const cops = [0, 1, 0].map((v, i) => st.sActor({ kind: 'police', v, x: 300 + i * 18, flip: true })); cops.forEach((a, i) => a.walkTo(128 + i * 14, 40)); for (const a of ws2) a.pose = 'cower';
     yield 2.0; st.setCaption('They were caught by the police and brutally beaten up.'); yield 3.8; st.setCaption('');
     yield E.fadeTo(1, 1.2);
     yield* CHAURI(st);
@@ -435,8 +435,12 @@ const ASSAM = {
 // ---------- Chauri Chaura (closing scene of Level 3) ----------
 function* CHAURI(st) {
   E.music('sad', { vol: 0.42 });
-  st.setScene({ bg: L3S.thana(), sepia: 0, over(b, cx) { if (!st.chauriFire) return; for (let i = 0; i < 70; i++) { const a = (i * 0.137 + E.time * 0.8) % 1, x0 = 186 + (i * 37) % 140; const x = Math.round(x0 + Math.sin(i + E.time * 3) * 3 - cx), y = Math.round(96 - a * 50);
-      b.globalAlpha = 1 - a; b.fillStyle = a < 0.3 ? '#fff0a0' : a < 0.6 ? '#f2a03a' : '#c4482c'; b.fillRect(x, y, 3, 4); } b.globalAlpha = 1; for (let i = 0; i < 12; i++) { const a = (i * 0.083 + E.time * 0.25) % 1; b.globalAlpha = 0.5 * (1 - a); b.fillStyle = '#6a625a'; b.fillRect(Math.round(200 + (i * 23) % 120 - cx + a * 20), Math.round(60 - a * 60), 8, 6); } b.globalAlpha = 1; } });
+  st.setScene({ bg: L3S.thana(), sepia: 0, ui: (c, s2) => { drawSigns(s2, c, [{ x: 255, y: 88, text: 'POLICE STATION', size: 16 }]); if (!st.chauriFire) return; const k = Math.min(1, (st.fireT || 0) / 2); // flames in colour, on top of the sepia
+      for (let i = 0; i < 160 * k; i++) { const a = (i * 0.137 + E.time * 0.9) % 1, x0 = 184 + (i * 37) % 144; const x = (x0 + Math.sin(i + E.time * 3) * 3 - s2.camX) * 4, y = (100 - a * 62 - ((i * 13) % 3) * 4) * 4;
+        c.globalAlpha = (1 - a * 0.8) * 0.9; c.fillStyle = a < 0.3 ? '#fff0a0' : a < 0.6 ? '#f2a03a' : '#d4482c'; c.fillRect(Math.round(x), Math.round(y), 14, 20); } c.globalAlpha = 1; },
+    over(b, cx) { if (!st.chauriFire) return; const k = Math.min(1, (st.fireT = (st.fireT || 0) + 1 / 60) / 2);
+    b.fillStyle = 'rgba(255,150,60,' + (0.18 * k) + ')'; b.fillRect(170 - cx, 40, 170, 112);
+    b.globalAlpha = 1; for (let i = 0; i < 18; i++) { const a = (i * 0.055 + E.time * 0.22) % 1; b.globalAlpha = 0.55 * (1 - a) * k; b.fillStyle = '#5a524a'; b.fillRect(Math.round(196 + (i * 23) % 120 - cx + a * 24), Math.round(44 - a * 50), 10, 8); } b.globalAlpha = 1; } });
   const crowd = [['peasant', 0], ['volunteer', 1], ['peasant', 2], ['volunteer', 0], ['peasant', 3], ['elder', 0], ['volunteer', 2], ['peasant', 1]].map(([k, v], i) => st.sActor({ kind: k, v, x: 20 + (i % 4) * 18 + Math.floor(i / 4) * 8, y: GY - Math.floor(i / 4) * 2 }));
   const pc = [0, 1, 0].map((v, i) => st.sActor({ kind: 'police', v, x: 236 + i * 16, flip: true }));
   yield E.fadeTo(0, 1.0); E.banner('Chauri Chaura, February 1922');
