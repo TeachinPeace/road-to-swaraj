@@ -88,12 +88,19 @@ function poseData(name, i) {
   else if (name === 'salute') { p.near = [20, 10]; p.far = [10, 25]; }
   else if (name === 'sit') { p.sit = true; p.dy = 7; p.near = [18, 26]; p.far = [9, 26]; }
   else if (name === 'fist') { p.near = [18, 4 + (i % 2)]; p.far = [10, 24]; }
+  else if (name === 'jump') { p.tuck = true; p.near = [21, 13]; p.far = [6, 15]; }
+  else if (name === 'lift') { p.near = [16, 3]; p.far = [11, 3]; }
+  else if (name === 'shoot') { p.near = [23, 18]; p.far = [17, 18]; p.shoot = true; }
+  else if (name === 'call') { p.near = [17, 4]; p.far = [9, 25]; }
+  else if (name === 'push') { p.near = [24, 20]; p.far = [23, 21]; p.dy = 1; }
+  else if (name === 'pluck') { p.near = [22, 22 + (i % 2)]; p.far = [20, 24 - (i % 2)]; p.dy = 1; }
   return p;
 }
 function drawPerson(sp, pose, fi) {
   const q = poseData(pose, fi || 0);
   const L = () => grid(PW, PH);
-  const X = x => x + OX, Y = y => y + OY + q.dy;
+  const T = sp.tall || 0, Yr = y => (T ? (y <= 26 ? y - T : y < 33 ? y - T * (33 - y) / 7 : y) : y);
+  const X = x => x + OX, Y = y => Yr(y) + OY + q.dy;
   const skin = sp.skin || SKIN[0], skinD = shadeOf(skin, 0.76);
   const layers = [];
   // far arm
@@ -109,6 +116,7 @@ function drawPerson(sp, pose, fi) {
     let fx, fy, kx, ky;
     if (q.sit) { fx = which === 'far' ? 21 : 23; fy = 33 - q.dy; kx = which === 'far' ? 17 : 19; ky = 29 - q.dy; }
     else if (q.cower) { fx = which === 'far' ? 9 : 17; fy = 33 - q.dy; kx = which === 'far' ? 13 : 19; ky = 27 - q.dy; }
+    else if (q.tuck) { fx = which === 'far' ? 9 : 18; fy = 31; kx = which === 'far' ? 13 : 19; ky = 27.5; }
     else if (q.climb) { const up = q.climb === which; fx = hipx + (up ? 5 : 2); fy = up ? 29 : 33; kx = hipx + (up ? 6 : 1.5); ky = up ? 25.5 : 29.5; }
     else if (q.legPhase != null) {
       const ph = which === 'near' ? q.legPhase : q.legPhase + Math.PI;
@@ -137,12 +145,15 @@ function drawPerson(sp, pose, fi) {
       const h = q.sit ? 5 : q.cower ? 5 : 8;
       for (let j = 0; j < h; j++) { const w0 = 8 - Math.floor(j / 3), w1 = 18 + Math.floor(j / 3) + (q.legPhase != null && (fi % 2) ? 1 : 0); for (let x = w0; x <= w1; x++) gs(g, X(x), Y(by + j), x >= w1 - 1 ? cs[2] : ((x - w0) % 4 === 2 && j > 2 ? cs[2] : cs[1])); }
     } else if (sp.lower.t === 'coat') { gRect(g, X(8), Y(by), 11, 5, cs); }
+    else if (sp.lower.t === 'longcoat') { const n = q.sit ? 5 : q.cower ? 6 : 7 + Math.round(T / 2); for (let j = 0; j < n; j++) { const w0 = sp.broad ? 7 : 8, w1 = (sp.broad ? 19 : 18) + (j > 3 ? 1 : 0); for (let x = w0 - (j > 3 ? 1 : 0); x <= w1; x++) gs(g, X(x), Y(by) + j, x >= w1 - 1 ? cs[2] : cs[1]); } }
     layers.push(g);
   }
   // torso
   const t = L(); const top = sp.top || { t: 'vest', c: '#d8cfb7' }; const tc = tri(top.c);
-  const tl = top.t === 'kurta' ? 12 : top.t === 'coat' ? 13 : 9;
-  gRect(t, X(8), Y(17), 11, q.sit ? Math.min(tl, 9) : tl, tc);
+  const tl = (top.t === 'kurta' ? 12 : top.t === 'coat' ? 13 : 9) + T;
+  gRect(t, X(sp.broad ? 7 : 8), Y(17), sp.broad ? 13 : 11, q.sit ? Math.min(tl, 9) : tl, tc);
+  if (top.buttons) for (let j = 19; j < 17 + tl - 1; j += 2) gs(t, X(14), Y(17) + j - 17, top.buttons);
+  if (sp.shawl) { gLine(t, X(9), Y(17), X(17), Y(25), sp.shawl, 2); gs(t, X(9), Y(18), sp.shawl); }
   if (top.t === 'vest') { gs(t, X(12), Y(17), skin); gs(t, X(13), Y(17), skin); gs(t, X(13), Y(18), skin); }
   if (top.t === 'uniform') { for (let j = 19; j < 25; j += 2) gs(t, X(14), Y(j), '#c9a24a'); }
   if (sp.belt) { for (let x = 8; x < 19; x++) gs(t, X(x), Y(24), sp.belt); }
@@ -175,6 +186,18 @@ function drawPerson(sp, pose, fi) {
   } else if (hw.t === 'cap') {
     gEll(h, hcx, hcy - 4.8, 6.4, 3.0, hc, (x, y) => y <= hcy - 2.6);
     for (let x = Math.round(hcx - 6); x <= hcx + 6; x++) gs(h, x, Math.round(hcy - 3), sp.capBand || hc[2]);
+  } else if (hw.t === 'fez') {
+    for (let y = Math.round(hcy - 9); y <= hcy - 3; y++) { const k = (hcy - 3 - y) / 6; for (let x = Math.round(hcx - 5.2 + k * 1.2); x <= Math.round(hcx + 5.2 - k * 1.2); x++) gs(h, x, y, x > hcx + 3 - k ? hc[2] : y < hcy - 8 ? hc[0] : hc[1]); }
+    if (hw.tassel) { gs(h, hcx - 3, hcy - 9, hw.tassel); gs(h, hcx - 4, hcy - 8, hw.tassel); gs(h, hcx - 5, hcy - 7, hw.tassel); gs(h, hcx - 5, hcy - 6, hw.tassel); }
+    if (hw.moon) { gs(h, hcx + 1, hcy - 7, hw.moon); gs(h, hcx + 1, hcy - 6, hw.moon); gs(h, hcx + 2, hcy - 5, hw.moon); }
+    for (let y = hcy - 3; y <= hcy + 2; y++) for (let x = hcx - 6; x <= hcx - 3; x++) { const nx = (x + 0.5 - hcx) / 6.4, ny = (y + 0.5 - hcy) / 6.0; if (nx * nx + ny * ny <= 1) gs(h, x, y, hw.hair || '#d8d8d4'); }
+  } else if (hw.t === 'longhair') {
+    for (let y = hcy - 7; y <= hcy + 9; y++) for (let x = hcx - 8; x <= hcx + 7; x++) {
+      const nx = (x + 0.5 - hcx) / 6.4, ny = (y + 0.5 - hcy) / 6.0, inside = nx * nx + ny * ny <= 1;
+      const top = y < hcy - 2.2 + (x > hcx + 2 ? 1 : 0); const back = x < hcx - 1.5 && x >= hcx - 8 && y < hcy + 9 - Math.max(0, hcx - 5 - x);
+      if ((inside && top) || back) gs(h, x, y, (y > hcy + 3) ? hc[2] : hc[1]);
+    }
+    if (hw.band) for (let x = Math.round(hcx - 6); x <= hcx + 5; x++) gs(h, x, Math.round(hcy - 3), hw.band);
   } else if (hw.t === 'nurse') {
     gEll(h, hcx - 1, hcy - 3.8, 6.4, 3.2, hc, (x, y) => y <= hcy - 2.4);
   }
@@ -184,7 +207,8 @@ function drawPerson(sp, pose, fi) {
   else { gs(h, ex, ey, '#1c1c1c'); gs(h, ex, ey + 1, '#1c1c1c'); }
   if (sp.sad || q.sad) { gs(h, ex - 1, ey - 2, shadeOf(skin, 0.6)); gs(h, ex, ey - 2, shadeOf(skin, 0.6)); }
   if (sp.moustache) { gs(h, ex, ey + 3, sp.moustache); gs(h, ex + 1, ey + 3, sp.moustache); gs(h, ex + 2, ey + 3, sp.moustache); gs(h, ex - 1, ey + 3, sp.moustache); }
-  if (sp.beard) for (let x = ex - 4; x <= ex + 2; x++) for (let y = ey + 3; y <= ey + 5; y++) { if (gg(h, x, y)) gs(h, x, y, sp.beard); }
+  if (sp.beard) for (let x = ex - 4; x <= ex + 2; x++) for (let y = ey + 3; y <= ey + 5 + (sp.longBeard || 0); y++) { if (gg(h, x, y) || (sp.longBeard && y > ey + 5 && x > ex - 4 && x < ex + 2 - (y - ey - 5))) gs(h, x, y, sp.beard); }
+  if (sp.specs) { gs(h, ex, ey, sp.specs); gs(h, ex + 1, ey, sp.specs); gs(h, ex - 1, ey, sp.specs); gs(h, ex, ey - 1, sp.specs); gs(h, ex, ey + 1, sp.specs); gs(h, ex, ey, '#cfe0e6'); }
   layers.push(h);
   // item behind near arm
   if (sp.item === 'lathi') {
@@ -197,6 +221,13 @@ function drawPerson(sp, pose, fi) {
   if (sp.item === 'rifle') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]);
     if (pose === 'aim') { gLine(g, hx0 - 1, hy0, hx0 + 11, hy0, '#3a3a40', 1); gLine(g, hx0 - 7, hy0 + 1, hx0 - 1, hy0, '#6b4426', 2); }
     else { gLine(g, hx0 + 1, hy0 - 15, hx0 + 1, hy0 + 2, '#3a3a40', 1); gLine(g, hx0 + 1, hy0 + 2, hx0 + 2, hy0 + 7, '#6b4426', 2); } layers.push(g); }
+  if (sp.item === 'bow') { const g = L(); // bamboo bow: on the back, or drawn when shooting
+    if (q.shoot) { const bx = X(q.far[0]) + 1, by = Y(q.far[1]); for (let k = -9; k <= 9; k++) gs(g, bx + Math.round(2.2 - k * k / 30), by + k, '#9a7a3a'); gLine(g, bx - 3, by - 8, bx - 6, by, '#e8e0cc', 1); gLine(g, bx - 6, by, bx - 3, by + 8, '#e8e0cc', 1); gLine(g, bx - 6, by, bx + 7, by, '#6b4426', 1); }
+    else { for (let k = -10; k <= 10; k++) gs(g, X(8) + Math.round(-k * 0.45) - 1 + Math.round(k * k / 40), Y(21) + k, '#9a7a3a'); }
+    layers.push(g); }
+  if (sp.item === 'cane') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]); gLine(g, hx0 - 6, hy0 - 3, hx0 + 4, hy0 + 2, '#6b4426', 1); layers.push(g); }
+  if (sp.basket) { const g = L(); for (let y = 0; y < 9; y++) for (let x = 0; x < 7 - Math.floor(y / 4); x++) gs(g, X(3 + Math.floor(y / 4)) + x, Y(14) + y, ((x + y) & 1) ? '#a8865a' : '#8a6a40'); layers.unshift(g); }
+  if (sp.item === 'flagstaff') { const g = L(); const hx0 = X(q.near[0]), hy0 = Y(q.near[1]); gLine(g, hx0, hy0 - 16, hx0, hy0 + 6, '#6b4426', 1); for (let y = 0; y < 5; y++) for (let x = 1; x < 9; x++) gs(g, hx0 + x, hy0 - 16 + y, y < 2 ? '#e08a2c' : y < 3 ? '#f4f0e4' : '#4a7a3a'); layers.push(g); }
   // near arm
   const na = L(); gLine(na, X(16), Y(19), X(q.near[0]), Y(q.near[1]), armCol, 2);
   if (armCol !== skin) { gs(na, X(q.near[0]), Y(q.near[1]), skin); gs(na, X(q.near[0]) + 1, Y(q.near[1]), skin); }
@@ -246,7 +277,7 @@ const SPEC = {
   sikh: (v = 0) => ({ skin: SKIN[(v + 2) % 4], top: { t: 'kurta', c: ['#e6e0cf', '#cfd6dc', '#d8c89a', '#e9e2cf'][v % 4], sleeves: true }, lower: { t: 'trousers', c: '#ece6d6' }, head: { t: 'turban', c: ['#d07a2c', '#2f4a7a', '#e9e2cf', '#8a2f2a'][v % 4] }, moustache: '#1d120c', beard: '#1d120c', feet: 'bare' }),
   nurse: () => ({ skin: '#e2a98a', top: { t: 'coat', c: '#f4f1ea', sleeves: true }, lower: { t: 'coat', c: '#f4f1ea' }, head: { t: 'nurse', c: '#f4f1ea' }, feet: 'chappal' }),
 };
-const POSES = { stand: 1, walk: 4, cower: 1, cheer: 2, raise: 1, dazed: 1, give: 1, point: 1, sad: 1, pull: 1, carry: 4, climb: 2, aim: 1, salute: 1, sit: 1, fist: 2 };
+const POSES = { stand: 1, walk: 4, cower: 1, cheer: 2, raise: 1, dazed: 1, give: 1, point: 1, sad: 1, pull: 1, carry: 4, climb: 2, aim: 1, salute: 1, sit: 1, fist: 2, jump: 1, lift: 1, shoot: 1, call: 1, push: 2, pluck: 2 };
 const peopleCache = {};
 function person(kind, v, pose, fi) {
   const key = kind + v + pose + (fi || 0);

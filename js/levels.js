@@ -270,7 +270,7 @@ class Stage {
       else if (p.frame !== 'call' || this.callT <= 0) p.frame = p.frameHold || 'stand';
     }
     if (this.callT > 0) { this.callT -= dt; if (this.callT <= 0 && p.frame === 'call') p.frame = 'stand'; }
-    if (p.state === 'lock' && !p.on && !p.auto && !this.scene) { p.vx = 0; p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); }
+    if (p.state === 'lock' && !this.scene && !p.held && !p.climbing) { const keep = p.vx; p.vx = 0; p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); if (p.auto) p.vx = keep; } // never float in the air during scripted moments
     if (p.state === 'wrapped') { p.vx = 0; if (!p.on) { p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); } }
     for (const e of this.ents) e.update(this, dt);
     for (const a of this.actors) a.update(dt);
@@ -295,44 +295,54 @@ class Stage {
     this.meterShow += (this.meter - this.meterShow) * Math.min(1, dt * 4);
     // pad
     const near = this.groups.some(g => g.near(this));
-    const np = this.nearPolice(); E.setPad(p.state === 'play' || p.state === 'kneel' || p.state === 'firming' || p.state === 'wrapped' ? { firm: !!d.firm, call: true, callLit: near && p.state === 'play', firmLit: !!(np && np.st === 'window') } : null);
+    const np = this.nearPolice(); E.setPad(this.padSpec(near, np));
     // stage hooks
     if (d.tick) d.tick(this, dt);
     if (p.state === 'play' && !this.ending && p.x > d.endX && d.cleared(this)) { this.ending = true; this.lock(); E.run(d.closing(this)); }
   }
   control(dt) {
     const p = this.p; const L = E.held('left'), R = E.held('right'), jh = E.held('jump'); const jp = jh && !this.prevJump; this.prevJump = jh;
+    const RUN = this.runSpeed ? this.runSpeed() : PHY.RUN, JV = this.jumpSpeed ? this.jumpSpeed() : PHY.JUMP;
     let ax = (R ? 1 : 0) - (L ? 1 : 0); if (p.hurt > 0) { p.hurt -= dt; ax = 0; }
-    if (ax) { const acc = (p.on ? PHY.ACC : PHY.AIR) * dt; p.vx += Math.max(-acc, Math.min(acc, ax * PHY.RUN - p.vx)); p.face = ax; }
-    else if (p.hurt <= 0) { const f = (p.on ? 1100 : 260) * dt; p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f; }
+    if (this.ctrlHook && this.ctrlHook(dt, ax, jh, jp)) return;
+    if (ax) { const acc = (p.on ? PHY.ACC : PHY.AIR) * dt; p.vx += Math.max(-acc, Math.min(acc, ax * RUN - p.vx)); p.face = ax; }
+    else if (p.hurt <= 0 && !(p.noDrag > 0 && !p.on)) { const f = (p.on ? 1100 : 260) * dt; p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f; }
     p.coy = p.on ? 0.1 : p.coy - dt; p.buf = jp ? 0.13 : p.buf - dt;
-    if (p.buf > 0 && p.coy > 0) { p.vy = -PHY.JUMP; p.on = false; p.coy = 0; p.buf = 0; p.hold = PHY.HOLDT; E.snd.jump(); }
+    if (p.buf > 0 && p.coy > 0) { p.vy = -JV; p.on = false; p.coy = 0; p.buf = 0; p.hold = PHY.HOLDT; E.snd.jump(); }
     if (!jh) p.hold = 0;
     const g = (p.vy < 0 && p.hold > 0) ? PHY.G * PHY.HOLDG : PHY.G; p.hold -= dt;
     p.vy = Math.min(PHY.MAXF, p.vy + g * dt);
     const wasOn = p.on, fallV = p.vy;
     this.move(dt);
     if (p.on && !wasOn && fallV > 150) { this.parts.push(...burst(p.x, p.y, '#cdb48c', 5, 0.4)); E.sfx('land', 0.18); }
-    if (p.on && p.ground && !p.ground.belt && p.x > p.ground.x + 14 && p.x < p.ground.x + p.ground.w - 14) p.safe = { x: p.x, y: p.y };
+    if (p.on && p.ground && !p.ground.belt && !p.ground.vx && !p.ground.rope && p.x > p.ground.x + 14 && p.x < p.ground.x + p.ground.w - 14) p.safe = { x: p.x, y: p.y };
     // call
-    if (E.hit('call')) { const g2 = this.groups.find(gr => gr.near(this)); p.frame = 'call'; this.callT = 0.7;
-      if (g2) { g2.st = 'pending'; E.say(() => this.gHead(), this.def.callLine || 'Come, friends! Do not be afraid.', { auto: 1.1, voice: 170 }); E.run(function* () { yield 0.45; g2.call(this); }.call(this)); }
-      else E.sfx('select', 0.2); }
+    if (E.hit('call')) this.callPress();
     if (E.hit('firm')) this.firmPress();
+    if (E.hit('swap') && this.swap) this.swap();
   }
-  move(dt) {
-    const p = this.p, hw = 6, hh = 25; const belt = p.on && p.ground && p.ground.belt ? p.ground.belt : 0;
-    let nx = p.x + (p.vx + belt) * dt;
-    for (const s of this.solids) { if (s.oneWay) continue; if (p.y > s.y + 0.5 && p.y - hh < s.y + s.h && nx + hw > s.x && nx - hw < s.x + s.w) { if (nx > p.x) nx = s.x - hw - 0.01; else if (nx < p.x) nx = s.x + s.w + hw + 0.01; p.vx = 0; } }
+  move(dt, body) {
+    const p = body || this.p, hw = p.hw || 6, hh = p.hh || 25; const belt = p.on && p.ground && p.ground.belt ? p.ground.belt : 0;
+    const carry = p.on && p.ground && p.ground.vx ? p.ground.vx : 0;
+    let nx = p.x + (p.vx + belt + carry) * dt; p.blocked = null;
+    for (const s of this.solids) { if (s.oneWay || s.off || (s.only && !s.only(p))) continue; if (p.y > s.y + 0.5 && p.y - hh < s.y + s.h && nx + hw > s.x && nx - hw < s.x + s.w) {
+      if (s.push && this.pushSolid && this.pushSolid(p, s, nx - p.x, dt)) { if (!(p.y > s.y + 0.5 && p.y - hh < s.y + s.h && nx + hw > s.x && nx - hw < s.x + s.w)) continue; }
+      if (nx > p.x) nx = s.x - hw - 0.01; else if (nx < p.x) nx = s.x + s.w + hw + 0.01; p.vx = 0; p.blocked = s; } }
     p.x = Math.max(6, Math.min(this.W - 6, nx));
     const prevY = p.y; let ny = p.y + p.vy * dt; p.on = false; p.ground = null;
     for (const s of this.solids) {
+      if (s.off || (s.only && !s.only(p)) || (s.oneWay && p.drop)) continue;
       if (p.x + hw <= s.x || p.x - hw >= s.x + s.w) continue;
       if (p.vy >= 0 && prevY <= s.y + 0.5 && ny >= s.y) { ny = s.y; p.vy = 0; p.on = true; p.ground = s; }
       else if (!s.oneWay && p.vy < 0 && prevY - hh >= s.y + s.h - 0.5 && ny - hh < s.y + s.h) { ny = s.y + s.h + hh; p.vy = 0; }
     }
     p.y = ny;
   }
+  drawHero(b, cx, p) { drawGandhi(b, p.x - cx, p.y, p.frame, p.face < 0, false, p.alpha, true); }
+  padSpec(near, np) { const p = this.p; return p.state === 'play' || p.state === 'kneel' || p.state === 'firming' || p.state === 'wrapped' ? { firm: !!this.def.firm, call: true, callLit: near && p.state === 'play', firmLit: !!(np && np.st === 'window') } : null; }
+  callPress() { const p = this.p; const g2 = this.groups.find(gr => gr.near(this)); p.frame = 'call'; this.callT = 0.7;
+    if (g2) { g2.st = 'pending'; E.say(() => this.gHead(), this.def.callLine || 'Come, friends! Do not be afraid.', { auto: 1.1, voice: this.voice || 170 }); E.run(function* () { yield 0.45; g2.call(this); }.call(this)); }
+    else E.sfx('select', 0.2); }
   pause() { E.paused = true; E.holdMusic(true); }
   resume() { E.paused = false; E.holdMusic(false); }
   pausedUpdate() { if (E.pressed.pause) this.resume(); }
@@ -350,7 +360,8 @@ class Stage {
     const p = this.p;
     if (this.glow) drawGlow(b, p.x - cx, p.y - 16, this.glow.t, [255, 232, 160]);
     if (this.floatGlow) drawGlow(b, p.x - cx, p.y - 16, this.floatGlow.t * 0.6 + 0.4, [255, 214, 170], true);
-    if (!(p.blink > 0 && Math.floor(p.blink * 14) % 2)) drawGandhi(b, p.x - cx, p.y, p.frame, p.face < 0, false, p.alpha, true);
+    if (this.drawBehind) this.drawBehind(b, cx);
+    if (!(p.blink > 0 && Math.floor(p.blink * 14) % 2)) this.drawHero(b, cx, p);
     for (const e of this.ents) if (e.front) e.front(b, cx);
     if (this.flyLathi) { const f = this.flyLathi; const k = Math.min(1, f.t / f.dur); const x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * 58; b.save(); b.translate(Math.round(x - cx), Math.round(y)); b.rotate(k * 14); b.drawImage(LATHI, -11, -1); b.restore(); }
     for (const q of this.parts) { b.globalAlpha = Math.max(0, 1 - q.t / q.life); b.fillStyle = q.c; b.fillRect(Math.round(q.x - cx), Math.round(q.y), q.s, q.s); } b.globalAlpha = 1;
@@ -439,10 +450,10 @@ function drawControls(c, d) {
   c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(-500, -500, 2400, 1800);
   E.pixBox(c, 640 - 360, 110, 720, 480, '#f6efdc', '#2e2018', 6);
   E.text(c, 'How to play', 640, 165, 46, '#2e2018', 'center', 800);
-  const rows = E.touchMode ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump (hold for higher)'], ['Shield', 'Stand firm'], ['Talk', 'Call people']]
+  const rows = d.controlRows ? d.controlRows(E.touchMode) : E.touchMode ? [['◀  ▶', 'Move'], ['Tap right side', 'Jump (hold for higher)'], ['Shield', 'Stand firm'], ['Talk', 'Call people']]
     : [['←  →', 'Move'], ['Space', 'Jump  (hold for a higher jump)'], ['S', 'Stand firm'], ['C', 'Call people']];
   c.font = `700 30px ${E.FONT}`; const kw = Math.max(...rows.map(r => c.measureText(r[0]).width)) + 40; const kx = 400;
-  rows.forEach(([k, v], i) => { const y = 240 + i * 74; E.pixBox(c, kx - kw / 2, y - 26, kw, 52, '#3a3f44', '#2e2018', 5); E.text(c, k, kx, y + 2, 28, '#fff', 'center', 700); E.text(c, v, kx + kw / 2 + 26, y + 2, 30, '#2e2018', 'left', 600); });
+  const sp = rows.length > 4 ? 290 / rows.length : 74; rows.forEach(([k, v], i) => { const y = 232 + i * sp; E.pixBox(c, kx - kw / 2, y - 26, kw, 52, '#3a3f44', '#2e2018', 5); E.text(c, k, kx, y + 2, 28, '#fff', 'center', 700); E.text(c, v, kx + kw / 2 + 26, y + 2, 30, '#2e2018', 'left', 600); });
   E.text(c, E.touchMode ? 'Tap to start' : 'Press any key to start', 640, 555, 30, '#c9772f', 'center', 700);
 }
 function drawResult(c, st) {
@@ -456,7 +467,7 @@ function drawResult(c, st) {
   E.text(c, Math.round(st.meter) + '%', 640, 318, 26, '#fff', 'center', 800);
   E.text(c, `Supporters: ${SHOP.supporters()}` + (st.result.better ? '  (new best!)' : ''), 640, 360, 26, '#6b5a4a', 'center', 700);
   let y = 398; if (d.resultLine) { E.text(c, d.resultLine(st), 640, y, 26, '#2e2018', 'center', 700); y += 36; }
-  if (!next) E.text(c, 'Level 3 · Khilafat & Non-Cooperation is coming soon.', 640, y, 24, '#2e2018', 'center', 600);
+  if (!next) E.text(c, d.comingSoon || 'Level 3 · Khilafat & Non-Cooperation is coming soon.', 640, y, 24, '#2e2018', 'center', 600);
   const by = 490;
   if (st.result.fresh.length) { E.pixBox(c, 640 - 320, 612, 640, 60, '#fff4c8', '#2e2018', 5); E.text(c, 'New in the shop: ' + st.result.fresh.join(', '), 640, 644, 26, '#2e2018', 'center', 700); }
   if (next) { E.button(c, 'next', 640 + 100, by, 210, 90, 'Next ▶', () => E.go(makeStage(st.idx + 1)), { size: 38 }); }

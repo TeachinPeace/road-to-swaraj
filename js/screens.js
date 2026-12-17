@@ -162,7 +162,7 @@ const Levels = {
     const cards = [
       { n: 1, name: 'First Satyagrahas', ok: true },
       { n: 2, name: 'Rowlatt Satyagraha', ok: s.prologue && s.done >= 3 },
-      { n: 3, name: 'Khilafat & Non-Cooperation', ok: s.done >= 4, soon: true },
+      { n: 3, name: 'Khilafat & Non-Cooperation', ok: s.prologue && s.done >= 4 },
     ];
     cards.forEach((cd, i) => {
       const x = 70 + i * 390, y = 208, w = 360, h = 430;
@@ -178,6 +178,9 @@ const Levels = {
       } else if (cd.n === 2 && cd.ok) {
         const done = s.done > 3; E.button(c, 'st3', x + 40, y + 150, w - 80, 74, (done ? '✓ ' : '') + 'Hartal, 1919', () => E.go(makeStage(3)), { fill: done ? '#5f7f4a' : '#c9772f', size: 30 });
         E.text(c, 'Shops, scrolls and', x + w / 2, y + 278, 22, '#5a4636', 'center', 600); E.text(c, 'Jallianwala Bagh', x + w / 2, y + 306, 22, '#5a4636', 'center', 600);
+      } else if (cd.n === 3 && cd.ok) {
+        ['Unity Run', 'Towns', 'Awadh', 'Gudem Hills', 'Assam'].forEach((nm, j) => { const idx = 4 + j, open = s.done >= idx, done = s.done > idx;
+          E.button(c, 'st' + idx, x + 40, y + 120 + j * 60, w - 80, 52, (done ? '✓ ' : '') + nm, () => E.go(makeStage(idx)), { disabled: !open, fill: done ? '#5f7f4a' : '#c9772f', size: 26 }); });
       } else {
         E.text(c, cd.ok ? 'Coming soon' : '🔒 Locked', x + w / 2, y + 250, 34, cd.ok ? '#5a4636' : '#3a332c', 'center', 700);
         if (!cd.ok) E.text(c, 'Finish Level ' + (cd.n - 1) + ' to unlock', x + w / 2, y + 300, 22, '#3a332c', 'center', 600);

@@ -26,7 +26,7 @@ addEventListener('resize', () => { resize(); if (lastPad !== undefined) setPad(l
 
 // ---------------- input ----------------
 const keys = {}, pressed = {};
-const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyS: 'firm', ArrowDown: 'firm', KeyC: 'call', Enter: 'ok', Escape: 'pause', KeyP: 'pause', KeyM: 'mute', KeyF: 'fs' };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyS: 'firm', ArrowDown: 'firm', KeyC: 'call', KeyX: 'swap', Enter: 'ok', Escape: 'pause', KeyP: 'pause', KeyM: 'mute', KeyF: 'fs' };
 addEventListener('keydown', e => {
   const a = KEYMAP[e.code]; E.touchMode = false; unlockAudio();
   if (a) { if (!keys[a]) pressed[a] = true; keys[a] = true; e.preventDefault(); }
@@ -122,6 +122,7 @@ const snd = {
     const hp = AC.createBufferSource(); hp.buffer = nb; const hf = AC.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 2500; const hg = AC.createGain(); hg.gain.setValueAtTime(0.32 * vol * (far ? 0.3 : 1), t); hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.025); hp.connect(hf); hf.connect(hg); hg.connect(master); hp.start(t, Math.random() * 0.4, 0.05);
   },
   volley(n, spread, vol) { if (E.ff) return; n = n || 8; for (let i = 0; i < n; i++) snd.gunshot(Math.random() * (spread || 0.22), (vol || 0.55) * (0.7 + Math.random() * 0.3)); },
+  whistle() { tone(2100, 2350, 0.22, 'sine', 0.09); setTimeout(() => tone(2100, 2400, 0.4, 'sine', 0.09), 260); },
   clang() { tone(220, 210, 0.6, 'square', 0.05); tone(331, 320, 0.5, 'triangle', 0.06); noise(0.12, 1800, 2, 0.12); },
 };
 let NB = null, ECHO = null;
@@ -263,18 +264,31 @@ function setPad(spec) { // spec: {firm:bool, call:bool, callLit:bool}
   padButtons.push({ id: 'left', cx: L + H * 0.17, cy: by, r, img: 'left', reach: 2.1 });
   padButtons.push({ id: 'right', cx: L + H * 0.39, cy: by, r, img: 'right', reach: 2.1 });
   if (spec.call) padButtons.push({ id: 'call', cx: Rr - H * 0.16, cy: S.H - H * 0.16, r, img: 'talk', icon: true, tap: true, lit: spec.callLit, dim: !spec.callLit, reach: 1.45 });
-  if (spec.firm) padButtons.push({ id: 'firm', cx: Rr - H * 0.37, cy: S.H - H * 0.16, r, img: 'shield', icon: true, tap: true, lit: spec.firmLit, reach: 1.45 });
+  if (spec.firm) padButtons.push({ id: 'firm', cx: Rr - H * 0.37, cy: S.H - H * 0.16, r, img: 'shield', icon: true, tap: !spec.firmHold, lit: spec.firmLit, reach: 1.45, custom: spec.firmIcon ? PADICON[spec.firmIcon] : null });
+  if (spec.swap) padButtons.push({ id: 'swap', cx: Rr - H * 0.37, cy: S.H - H * 0.16, r, img: 'shield', icon: true, tap: true, lit: spec.swapLit, reach: 1.45, custom: PADICON.swap });
 }
+// extra button icons drawn in code (Level 3): swap characters, bow, hide
+const PADICON = {
+  swap(c, x, y, r) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.12; c.lineCap = 'round'; c.lineJoin = 'round'; const a = r * 0.42;
+    c.beginPath(); c.moveTo(x - a, y - a * 0.35); c.lineTo(x + a, y - a * 0.35); c.lineTo(x + a * 0.55, y - a * 0.8); c.stroke();
+    c.beginPath(); c.moveTo(x + a, y + a * 0.35); c.lineTo(x - a, y + a * 0.35); c.lineTo(x - a * 0.55, y + a * 0.8); c.stroke(); },
+  bow(c, x, y, r) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.1; c.lineCap = 'round'; c.beginPath(); c.arc(x - r * 0.25, y, r * 0.5, -1.1, 1.1); c.stroke();
+    c.lineWidth = r * 0.05; c.beginPath(); c.moveTo(x - r * 0.25 + Math.cos(-1.1) * r * 0.5, y + Math.sin(-1.1) * r * 0.5); c.lineTo(x - r * 0.25 + Math.cos(1.1) * r * 0.5, y + Math.sin(1.1) * r * 0.5); c.stroke();
+    c.lineWidth = r * 0.09; c.beginPath(); c.moveTo(x - r * 0.35, y); c.lineTo(x + r * 0.5, y); c.stroke(); c.beginPath(); c.moveTo(x + r * 0.5, y); c.lineTo(x + r * 0.3, y - r * 0.15); c.moveTo(x + r * 0.5, y); c.lineTo(x + r * 0.3, y + r * 0.15); c.stroke(); },
+  hide(c, x, y, r) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y - r * 0.18, r * 0.16, 0, 7); c.fill(); c.fillRect(x - r * 0.16, y - r * 0.05, r * 0.32, r * 0.2);
+    c.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(x + i * r * 0.18, y + r * 0.22, r * 0.17, Math.PI, 0); c.fill(); } c.fillRect(x - r * 0.5, y + r * 0.22, r, r * 0.16); },
+};
 function inJumpZone(x, y) { return padButtons.length > 0 && x >= S.W * 0.5 && y >= Math.min(S.W, S.H) * 0.2; }
 // each button answers to touches beyond what is drawn: the nearest button within its reach wins
 function padAt(x, y) { let best = null, bd = 1e9; for (const b of padButtons) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d < (b.reach || 2) && d < bd) { bd = d; best = b; } } return best; }
 function drawPad(c) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of padButtons) {
-    const down = (!b.tap && padHeld(b.id)); c.globalAlpha = b.dim ? 0.2 : (down ? 0.75 : 0.4);
+    const down = (!b.tap && padHeld(b.id)) || (b.tap === false && b.custom && padHeld(b.id)); c.globalAlpha = b.dim ? 0.2 : (down ? 0.75 : 0.4);
     if (b.lit) { c.globalAlpha = 0.85; c.fillStyle = `rgba(242,193,78,${0.35 + 0.2 * Math.sin(time * 6)})`; c.beginPath(); c.arc(b.cx, b.cy, b.r * 1.05, 0, Math.PI * 2); c.fill(); }
     const img = UIIMG[b.icon ? 'circle' : b.img]; if (img.complete) c.drawImage(img, b.cx - b.r, b.cy - b.r, b.r * 2, b.r * 2);
-    if (b.icon) { const im = UIIMG[b.img]; if (im.complete) c.drawImage(im, b.cx - b.r * 0.55, b.cy - b.r * 0.55, b.r * 1.1, b.r * 1.1); }
+    if (b.custom) { c.globalAlpha = Math.min(1, c.globalAlpha + 0.35); b.custom(c, b.cx, b.cy, b.r); }
+    else if (b.icon) { const im = UIIMG[b.img]; if (im.complete) c.drawImage(im, b.cx - b.r * 0.55, b.cy - b.r * 0.55, b.r * 1.1, b.r * 1.1); }
   }
   // small ring where the right side was tapped to jump
   const H = Math.min(S.W, S.H);
