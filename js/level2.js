@@ -7,7 +7,7 @@ function buildL2Art() {
   L2.goods = [0, 1, 2, 3, 4].map(k => ART2.goods(k)); L2.shutter = ART2.shutterSprite();
   L2.scroll = [2, 4, 6, 4].map(r => ART2.scrollSprite(r));
   L2.council = ART2.councilHall(420); L2.table = ART2.councilTable(300); L2.bigScroll = ART2.bigScroll(); L2.stamp = ART2.stampSprite(); L2.mark = ART2.stampMark();
-  L2.jail = ART2.jailScene(360); L2.amritsar = ART2.amritsarScene(520); L2.bagh = ART2.baghScene(540); L2.lane = ART2.laneScene(420); L2.office = ART.officeScene(420);
+  L2.jail = ART2.jailScene(360); L2.amritsar = ART2.amritsarScene(520); L2.bagh = ART2.baghScene(540); L2.lane = ART2.laneScene(420); L2.office = ART2.govtScene(420);
   return L2;
 }
 const SHOPS2 = [250, 420, 640, 820, 1060, 1260, 1800, 1980, 2380, 2540];
@@ -40,8 +40,8 @@ class Thrower {
     if (this.st === 'idle') { if (active) { this.wait -= dt; if (this.wait <= 0) { this.st = 'wind'; this.t = 0; this.left = this.dbl ? 2 : 1; } } }
     else if (this.st === 'wind' || this.st === 'wind2') {
       if (!active) { this.st = 'idle'; this.wait = 0.5; return; }
-      if (this.t > (this.st === 'wind' ? 0.5 : 0.28)) { if (st.scrollClash(this) && this.t < 1.2) return; st.throwScroll(this); this.st = 'throw'; this.t = 0; this.left--; }
-    } else if (this.st === 'throw' && this.t > 0.3) { if (this.left > 0 && active) { this.st = 'wind2'; this.t = 0; } else { this.st = 'idle'; this.wait = 1.0 + Math.random() * 1.0; } }
+      if (this.t > (this.st === 'wind' ? 0.6 : 0.34)) { if (st.scrollClash(this) && this.t < 1.2) return; st.throwScroll(this); this.st = 'throw'; this.t = 0; this.left--; }
+    } else if (this.st === 'throw' && this.t > 0.3) { if (this.left > 0 && active) { this.st = 'wind2'; this.t = 0; } else { this.st = 'idle'; this.wait = 1.2 + Math.random() * 1.2; } }
     else if (this.st === 'leave') { this.x += 30 * dt; this.alpha = Math.max(0, (this.alpha == null ? 1 : this.alpha) - dt * 0.7); }
     // ground officers can be bumped into (like the guards) - jump over them or bounce on their caps
     if (!this.bal && this.st !== 'leave' && p.state === 'play' && p.hurt <= 0 && p.blink <= 0.3 && Math.abs(p.x - this.x) < 10 && p.y > this.y - 30 && p.y - 24 < this.y) {
@@ -65,7 +65,7 @@ class Statue { // people who just stand there (soldiers at the barrier)
 // ---------------- extra Stage helpers for scrolls ----------------
 Stage.prototype.scrollClash = function (th) {
   const p = this.p, dx = Math.abs(p.x - th.x), etaNew = dx / (th.bal ? 120 : 100);
-  return (this.scrolls || []).some(s => { const toward = Math.sign(p.x - s.x) === Math.sign(s.vx); if (!toward) return false; const eta = Math.abs(p.x - s.x) / Math.max(30, Math.abs(s.vx)); return Math.abs(eta - etaNew) < 0.55; });
+  return (this.scrolls || []).some(s => { const toward = Math.sign(p.x - s.x) === Math.sign(s.vx); if (!toward) return false; const eta = Math.abs(p.x - s.x) / Math.max(30, Math.abs(s.vx)); return Math.abs(eta - etaNew) < 0.66; });
 };
 Stage.prototype.throwScroll = function (th) {
   const p = this.p, hx = th.x + th.dir * 6, hy = th.y - 30; this.scrolls = this.scrolls || [];
@@ -85,7 +85,7 @@ Stage.prototype.updScrolls = function (dt) {
     s.t += dt; s.x += s.vx * dt; s.d += Math.abs(s.vx) * dt;
     if (s.type === 'high') { s.vy += s.g * dt; s.y += s.vy * dt; if (s.y >= GY - 3) { s.dead = true; this.parts.push(...burst(s.x, GY - 2, '#efe6cc', 4)); } }
     else if (s.d > 520) s.dead = true;
-    if (!s.dead && p.state === 'play' && p.blink <= 0.3 && Math.abs(s.x - p.x) < 7 && s.y > p.y - 27 && s.y < p.y + 1) { s.dead = true; this.wrapGandhi(Math.sign(s.vx) || 1); }
+    if (!s.dead && p.state === 'play' && p.blink <= 0.3 && Math.abs(s.x - p.x) < 5.6 && s.y > p.y - 25 && s.y < p.y) { s.dead = true; this.wrapGandhi(Math.sign(s.vx) || 1); }
   }
   this.scrolls = this.scrolls.filter(s => !s.dead);
 };
@@ -243,11 +243,11 @@ const ROWLATT = {
     st.sActor({ kind: 'rifleman', v: 0, x: 34 }); st.sActor({ kind: 'rifleman', v: 0, x: 380, flip: true });
     const sahib = st.sActor({ kind: 'official', v: 0, x: 420, flip: true }); const sal = st.sActor({ kind: 'member', v: 3, x: 300, flip: false });
     yield E.fadeTo(0, 1.2); sahib.walkTo(240, 14);
-    st.setCaption('Under martial law, Indians were forced to crawl on the street,\nrub their noses on the ground and salute every British "sahib".');
+    E.banner('The Crawling Orders of General Dyer'); st.setCaption('Indians were forced to crawl on this street,\nrub their noses on the ground and salute every British "sahib".');
     yield 3.5; sal.flip = false; sal.pose = 'salute'; yield 4.5;
     yield E.fadeTo(1, 1.2); st.setCaption('');
     // (4) anger spreads
-    sc = st.setScene({ bg: L2.office }); sc.update = (dt) => { ART2.updSmoke(sc.smoke, dt, 12); if (Math.random() < dt * 9) sc.smoke.push({ x: 90 + Math.random() * 260, y: 60 + Math.random() * 10, r: 3, a: 0.65, t: 0, grow: 6, fade: 0.14, vx: 3 }); };
+    sc = st.setScene({ bg: L2.office }); sc.update = (dt) => { ART2.updSmoke(sc.smoke, dt, 12); if (Math.random() < dt * 9) sc.smoke.push({ x: [96, 150, 270, 324][Math.floor(Math.random() * 4)] + (Math.random() - 0.5) * 8, y: 66 + Math.random() * 6, r: 3, a: 0.65, t: 0, grow: 6, fade: 0.14, vx: 3 }); };
     sc.over = (b, cx) => ART2.drawSmoke(b, sc.smoke, cx, true);
     const angry = [['peasant', 0], ['sikh', 1], ['shopkeeper', 1], ['railman', 2], ['student', 1], ['peasant', 2], ['worker', 0]].map(([k, v], i) => st.sActor({ kind: k, v, x: 40 + i * 17, pose: 'fist' }));
     const lat = [0, 1, 2].map(i => st.sActor({ kind: 'police', v: 0, x: 300 + i * 18, flip: true, pose: i === 1 ? 'raise' : 'stand' }));

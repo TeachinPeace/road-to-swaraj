@@ -272,6 +272,45 @@ function amritsarScene(W) {
   streetGround(g, 0, W); return g.done();
 }
 
+function govtScene(W) { // red-brick government building: arcade below, windows above, central porch with pediment, corner domes, flag
+  const g = pg(W, VH); skyInto(g, W, ['#9fb6c8', '#b2c4d1', '#c6d2d6', '#d8ddd6', '#e6e2d2'], [[50, 18, 26], [360, 26, 30]]);
+  const x0 = 30, x1 = W - 30, top = 52, floor = 104;
+  const brick = (x, y) => { const row = y >> 2, off = (row & 1) * 3; return (y % 4 === 3 || (x + off) % 7 === 6) ? '#7a3e2e' : tone(['#9a4e38', '#ad5c44', '#bd6a50'], 0.55 + (hash(x >> 2, y >> 2) - 0.5) * 0.3 - (y < top + 3 ? 0.3 : 0), x, y); };
+  for (let y = top; y < GY; y++) for (let x = x0; x < x1; x++) P(g, x, y, brick(x, y));
+  const stone = '#e8dcc0', stoneD = '#c9b994';
+  R(g, x0 - 3, top - 4, x1 - x0 + 6, 4, stone); R(g, x0 - 3, top, x1 - x0 + 6, 1, stoneD);           // cornice
+  for (let x = x0; x < x1 - 2; x += 5) { R(g, x, top - 9, 2, 5, stone); } R(g, x0 - 2, top - 10, x1 - x0 + 4, 2, stone); // balustrade
+  R(g, x0, floor - 3, x1 - x0, 3, stone); R(g, x0, floor, x1 - x0, 1, stoneD);                         // band between floors
+  // upper windows: tall, arched, green shutters, stone surrounds
+  for (let x = x0 + 10; x < x1 - 14; x += 27) { if (x > 160 && x < 250) continue;
+    R(g, x - 2, top + 10, 16, 36, stone); R(g, x, top + 14, 12, 30, '#2e2620'); for (let k = 0; k < 6; k++) R(g, x + k, top + 13 - Math.round(Math.sqrt(36 - (k - 6) * (k - 6)) * 0.5), 12 - 2 * k, 1, '#2e2620');
+    R(g, x, top + 18, 3, 26, '#4f6f5a'); R(g, x + 9, top + 18, 3, 26, '#4f6f5a'); R(g, x - 3, top + 45, 18, 2, stoneD); }
+  // ground-floor arcade: proper round arches on stone piers
+  for (let x = x0 + 6; x < x1 - 20; x += 27) { if (x > 160 && x < 250) continue;
+    for (let y = floor + 4; y < GY - 2; y++) for (let k = 0; k < 18; k++) { const dx = k - 8.5, yy = y - (floor + 13); if (yy < 0 && dx * dx + yy * yy > 81) continue; P(g, x + k, y, yy < -6 && dx * dx + yy * yy > 64 ? stone : (y > GY - 14 ? '#3e352c' : '#4a4036')); }
+    R(g, x + 4, GY - 20, 10, 18, '#2a221c'); }
+  // central porch: columns + pediment with a clock
+  const px = 166, pw = 88;
+  for (let y = top - 4; y < GY; y++) for (let x = px; x < px + pw; x++) P(g, x, y, tone(['#d9cba8', '#e8dcc0', '#f2e9d4'], 0.65 - (x > px + pw - 4 ? 0.35 : 0) + (hash(x >> 2, y >> 2) - 0.5) * 0.1, x, y));
+  for (let i = 0; i < 4; i++) { const cx = px + 8 + i * 22; R(g, cx, top + 12, 6, GY - top - 14, '#f6f0e2'); R(g, cx + 4, top + 12, 2, GY - top - 14, '#cfc3a6'); R(g, cx - 1, top + 10, 8, 3, stoneD); R(g, cx - 1, GY - 4, 8, 3, stoneD); }
+  for (let i = 0; i < 3; i++) R(g, px + 15 + i * 22, top + 16, 12, GY - top - 18, '#3e352c');
+  for (let y = 0; y < 18; y++) R(g, px - 2 + y * 2.6, top - 22 + y, pw + 4 - y * 5.2, 1, y === 17 ? stoneD : stone); 
+  for (let y = 0; y < 18; y++) { const hw = Math.round(y * 2.6); R(g, px + pw / 2 - hw - 3, top - 22 + y, 2, 1, stoneD); R(g, px + pw / 2 + hw + 1, top - 22 + y, 2, 1, stoneD); }
+  for (let y = -5; y <= 5; y++) for (let k = -5; k <= 5; k++) if (k * k + y * y <= 25) P(g, px + pw / 2 + k, top - 9 + y, k * k + y * y > 16 ? '#2e2018' : '#f6f2e6'); R(g, px + pw / 2, top - 13, 1, 4, '#2e2018'); R(g, px + pw / 2, top - 9, 3, 1, '#2e2018');
+  // flag on top of the porch (British flag, small)
+  R(g, px + pw / 2, top - 46, 1, 24, '#4a4a50'); R(g, px + pw / 2 + 1, top - 46, 13, 8, '#22346e');
+  for (let k = 0; k < 13; k++) { P(g, px + pw / 2 + 1 + k, top - 46 + Math.round(k * 7 / 12), '#f2efe6'); P(g, px + pw / 2 + 1 + k, top - 39 - Math.round(k * 7 / 12), '#f2efe6'); }
+  R(g, px + pw / 2 + 1, top - 43, 13, 2, '#f2efe6'); R(g, px + pw / 2 + 6, top - 46, 3, 8, '#f2efe6'); R(g, px + pw / 2 + 1, top - 43, 13, 1, '#b8322e'); R(g, px + pw / 2 + 7, top - 46, 1, 8, '#b8322e');
+  // corner domes (chhatris)
+  for (const cx of [x0 + 8, x1 - 8]) { R(g, cx - 7, top - 18, 2, 10, stone); R(g, cx + 5, top - 18, 2, 10, stone); R(g, cx - 8, top - 19, 16, 2, stoneD);
+    for (let y = -8; y <= 0; y++) for (let k = -8; k <= 8; k++) if (k * k + y * y * 1.4 <= 64) P(g, cx + k, top - 19 + y, tone(['#d9cba8', '#e8dcc0', '#f6f0e2'], 0.7 - k / 14, k, y)); R(g, cx, top - 32, 1, 4, '#c9a24a'); }
+  // steps + iron railing in front, road
+  for (let i = 0; i < 3; i++) R(g, px - 6 - i * 3, GY - 3 + i, pw + 12 + i * 6, 1, i % 2 ? stoneD : stone);
+  for (let y = GY; y < VH; y++) for (let x = 0; x < W; x++) P(g, x, y, tone(['#7a6650', '#8e7a60', '#a08c70', '#b29d7e'], 0.75 - (y - GY) / 40 + (hash(x >> 1, y >> 1) - 0.5) * 0.18, x, y));
+  for (let x = 0; x < W; x++) { P(g, x, GY, '#a59b88'); if (x < px - 14 || x > px + pw + 14) { if (x % 4 === 0) R(g, x, GY - 12, 1, 12, '#2a2a30'); P(g, x, GY - 12, '#2a2a30'); P(g, x, GY - 6, '#2a2a30'); } }
+  return g.done();
+}
+
 // ---------- tiny far-away people for big crowds ----------
 function drawMini(b, m, cx) {
   const x = Math.round(m.x - cx), y = Math.round(m.y); if (x < -6 || x > E.VW + 6) return;
@@ -291,5 +330,5 @@ const FONT5 = { D: ['110', '101', '101', '101', '110'], E: ['111', '100', '110',
 function pixText(g, s, x, y, col) { let cx = x; for (const ch of s) { const f = FONT5[ch]; if (f) f.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') P(g, cx + i, y + j, col); })); cx += 4; } }
 
 return { WALLS, BAL_Y, AWN_Y, SHOP_W, building, awning, drawRailing, streetGround, cityFar, STREET_SKY, levelCrossing, collegeGate, signPost, barrier, fieldStrip, goods, shutterSprite, scrollSprite,
-  lying, drawLying, crawler, child, drawChild, councilHall, councilTable, bigScroll, stampSprite, stampMark, jailScene, drawBars, townStreet, colonialBlock, baghScene, laneScene, amritsarScene, drawMini, drawSmoke, updSmoke, pixText };
+  lying, drawLying, crawler, child, drawChild, councilHall, councilTable, bigScroll, stampSprite, stampMark, jailScene, drawBars, townStreet, colonialBlock, baghScene, laneScene, amritsarScene, govtScene, drawMini, drawSmoke, updSmoke, pixText };
 })();

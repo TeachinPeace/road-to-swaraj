@@ -270,6 +270,7 @@ class Stage {
       else if (p.frame !== 'call' || this.callT <= 0) p.frame = p.frameHold || 'stand';
     }
     if (this.callT > 0) { this.callT -= dt; if (this.callT <= 0 && p.frame === 'call') p.frame = 'stand'; }
+    if (p.state === 'lock' && !p.on && !p.auto && !this.scene) { p.vx = 0; p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); }
     if (p.state === 'wrapped') { p.vx = 0; if (!p.on) { p.vy = Math.min(PHY.MAXF, p.vy + PHY.G * dt); this.move(dt); } }
     for (const e of this.ents) e.update(this, dt);
     for (const a of this.actors) a.update(dt);
@@ -373,12 +374,12 @@ class Stage {
     if (!this.controls && !this.inCut && !this.scene && E.fx.bars < 0.02) {
       // crowd meter
       c.save(); c.translate(E.S.UX0, 0);
-      E.pixBox(c, 18, 16, 360, 70, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6);
-      drawCrowdIcon(c, 54, 52);
-      c.fillStyle = '#1b1512'; c.fillRect(96, 38, 262, 28); c.fillStyle = '#e08a2c'; c.fillRect(100, 42, 254 * this.meterShow / 100, 20); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(100, 42, 254 * this.meterShow / 100, 6);
-      E.text(c, 'Crowd', 102, 27, 20, '#f3e6c8', 'left', 700);
-      if (d.counter) { E.pixBox(c, 18, 94, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); d.counter.icon(c, 30, 100); E.text(c, d.counter.text(this), 84, 123, 26, '#f3e6c8', 'left', 700); }
-      if (d.sackTotal) { E.pixBox(c, 18, 94, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); c.imageSmoothingEnabled = false; c.drawImage(SACK, 32, 100, 42, 39); c.imageSmoothingEnabled = true; E.text(c, `Sacks saved  ${this.sacks} / ${d.sackTotal}`, 84, 123, 26, '#f3e6c8', 'left', 700); }
+      E.pixBox(c, 18, 16, 360, 86, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6);
+      drawCrowdIcon(c, 54, 60);
+      c.fillStyle = '#1b1512'; c.fillRect(96, 58, 262, 28); c.fillStyle = '#e08a2c'; c.fillRect(100, 62, 254 * this.meterShow / 100, 20); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(100, 62, 254 * this.meterShow / 100, 6);
+      E.text(c, 'Crowd', 102, 40, 22, '#f3e6c8', 'left', 700);
+      if (d.counter) { E.pixBox(c, 18, 110, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); d.counter.icon(c, 30, 116); E.text(c, d.counter.text(this), 84, 139, 26, '#f3e6c8', 'left', 700); }
+      if (d.sackTotal) { E.pixBox(c, 18, 110, 340, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); c.imageSmoothingEnabled = false; c.drawImage(SACK, 32, 116, 42, 39); c.imageSmoothingEnabled = true; E.text(c, `Sacks saved  ${this.sacks} / ${d.sackTotal}`, 84, 139, 26, '#f3e6c8', 'left', 700); }
       c.restore();
       if (this.placeT > 0) { c.globalAlpha = Math.min(1, this.placeT); c.font = `700 30px ${E.FONT}`; const w = c.measureText(d.place).width + 60; E.pixBox(c, 640 - w / 2, 18, w, 56, 'rgba(36,28,22,0.78)', 'rgba(0,0,0,0)', 6); E.text(c, d.place, 640, 48, 30, '#f3e6c8', 'center', 700); c.globalAlpha = 1; }
     }
